@@ -49,6 +49,17 @@ export function ShareLink({
     setTimeout(() => setStatus(null), 2500);
   }
 
+  async function wechat() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setStatus("Link copiado. Abra o WeChat e cole na conversa.");
+    } catch {
+      setStatus("Copie o link abaixo e cole no WeChat.");
+    }
+    setTimeout(() => setStatus(null), 4000);
+    window.location.href = "weixin://";
+  }
+
   async function nativeShare() {
     if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
       try {
@@ -100,20 +111,26 @@ export function ShareLink({
             <p className="text-xs text-muted-foreground">Informe DDD + número para enviar direto.</p>
           ) : null}
 
-          <a
-            className="btn-base btn-secondary text-center"
-            href={`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`}
-            target="_blank"
-            rel="noreferrer noopener"
-          >
-            TELEGRAM
-          </a>
-          <a
-            className="btn-base btn-secondary text-center"
-            href={`mailto:?subject=${encodeURIComponent("TouristTalk")}&body=${encodeURIComponent(text)}`}
-          >
-            E-MAIL
-          </a>
+          <div className="grid grid-cols-2 gap-2">
+            <a className="btn-base btn-secondary text-center" href={`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer noopener">
+              TELEGRAM
+            </a>
+            <a className="btn-base btn-secondary text-center" href={`fb-messenger://share/?link=${encodeURIComponent(url)}`}>
+              MESSENGER
+            </a>
+            <button type="button" className="btn-base btn-secondary" onClick={() => void wechat()}>
+              WECHAT
+            </button>
+            <a className="btn-base btn-secondary text-center" href={`sms:?&body=${encodeURIComponent(text)}`}>
+              SMS
+            </a>
+            <a className="btn-base btn-secondary text-center" href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`} target="_blank" rel="noreferrer noopener">
+              FACEBOOK
+            </a>
+            <a className="btn-base btn-secondary text-center" href={`mailto:?subject=${encodeURIComponent("TouristTalk")}&body=${encodeURIComponent(text)}`}>
+              E-MAIL
+            </a>
+          </div>
           {status ? <p className="text-xs text-muted-foreground">{status}</p> : null}
         </div>
       ) : null}

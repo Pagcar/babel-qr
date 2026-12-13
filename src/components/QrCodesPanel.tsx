@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { QRCodeCanvas, QRCodeSVG } from "qrcode.react";
+import { ShareLink } from "@/components/ShareLink";
 import { listQrCodes, createQrCode, updateQrCode, regenerateQrCode } from "@/lib/qrcodes.functions";
 
 type QrRow = {
@@ -245,19 +246,6 @@ function QrCard({
     }
   }
 
-  async function share() {
-    const text = `${qr.headline}\n${qr.label}`;
-    if (typeof navigator !== "undefined" && navigator.share) {
-      try {
-        await navigator.share({ title: qr.label, text, url });
-        return;
-      } catch {
-        /* cancelado pelo usuário */
-      }
-    }
-    void copy();
-  }
-
   return (
     <div className="card-soft grid gap-4 p-5">
       <div
@@ -279,6 +267,9 @@ function QrCard({
         <QRCodeSVG value={url} size={512} level="M" includeMargin />
       </div>
 
+      <div className="print:hidden">
+        <ShareLink url={url} message={`${qr.headline} — ${qr.label}: ${url}`} label="COMPARTILHAR (WHATSAPP, TELEGRAM, MESSENGER…)" />
+      </div>
       <div className="grid gap-2 print:hidden sm:grid-cols-3">
         <button type="button" className="btn-base btn-secondary" onClick={() => setZoom((z) => !z)}>
           {zoom ? "REDUZIR" : "AMPLIAR"}
@@ -294,9 +285,6 @@ function QrCard({
         </button>
         <button type="button" className="btn-base btn-secondary" onClick={() => void copy()}>
           {copied ? "LINK COPIADO" : "COPIAR LINK"}
-        </button>
-        <button type="button" className="btn-base btn-secondary" onClick={() => void share()}>
-          COMPARTILHAR
         </button>
         <button
           type="button"
