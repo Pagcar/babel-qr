@@ -133,7 +133,7 @@ const FLOW_STEPS = [
 function AirbnbPage() {
   const { locale, tx } = useI18n();
   const niche = locale === "en" ? { ...AIRBNB_NICHE, ...AIRBNB_NICHE.en } : AIRBNB_NICHE;
-  const context = SEGMENT_CONTEXT.airbnb;
+  const context = SEGMENT_CONTEXT["airbnb"];
 
   return (
     <SitePage>
@@ -268,7 +268,7 @@ function AirbnbPage() {
         <div className="mt-12 rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
           <h3 className="text-xl font-bold">{tx("Onde colocar o QR Code TouristTalk no imóvel", "Where to place the TouristTalk QR Code in the rental")}</h3>
           <ul className="mt-4 grid gap-4 sm:grid-cols-3">
-            {context.placements.map((item) => (
+            {context?.placements.map((item) => (
               <li key={item.pt} className="border-l-2 border-primary pl-4 text-sm text-muted-foreground">
                 {tx(item.pt, item.en)}
               </li>

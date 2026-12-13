@@ -35,7 +35,7 @@ function getIdGuardianConfig(origin: string, env?: unknown) {
 
 function toBase64Url(bytes: Uint8Array): string {
   let bin = "";
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]!);
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
@@ -98,7 +98,7 @@ async function verifyIdTokenEs256(
   const parts = idToken.split(".");
   if (parts.length !== 3) throw new Error("id_token malformado.");
   const [headerB64, payloadB64, sigB64] = parts;
-  const header = JSON.parse(new TextDecoder().decode(fromBase64Url(headerB64))) as { alg?: string; kid?: string };
+  const header = JSON.parse(new TextDecoder().decode(fromBase64Url(headerB64!))) as { alg?: string; kid?: string };
   if (header.alg !== "ES256") throw new Error(`Algoritmo JWT não suportado: ${header.alg}`);
 
   const jwksResp = await fetch(jwksUrl, { headers: { Accept: "application/json" } });
@@ -116,7 +116,7 @@ async function verifyIdTokenEs256(
   );
 
   const signingInput = new TextEncoder().encode(`${headerB64}.${payloadB64}`);
-  const signature = fromBase64Url(sigB64);
+  const signature = fromBase64Url(sigB64!);
   const valid = await crypto.subtle.verify(
     { name: "ECDSA", hash: "SHA-256" },
     pubKey,
@@ -125,12 +125,12 @@ async function verifyIdTokenEs256(
   );
   if (!valid) throw new Error("Assinatura ES256 do id_token inválida.");
 
-  const claims = JSON.parse(new TextDecoder().decode(fromBase64Url(payloadB64))) as Record<string, unknown>;
+  const claims = JSON.parse(new TextDecoder().decode(fromBase64Url(payloadB64!))) as Record<string, unknown>;
   const now = Math.floor(Date.now() / 1000);
-  if (String(claims.iss || "").replace(/\/+$/, "") !== expectedIssuer) throw new Error("Issuer inválido.");
-  if (claims.aud !== expectedClientId) throw new Error("Audience inválida.");
-  if (typeof claims.exp !== "number" || claims.exp < now - 30) throw new Error("id_token expirado.");
-  if (expectedNonce && claims.nonce !== expectedNonce) throw new Error("Nonce inválido.");
+  if (String(claims["iss"] || "").replace(/\/+$/, "") !== expectedIssuer) throw new Error("Issuer inválido.");
+  if (claims["aud"] !== expectedClientId) throw new Error("Audience inválida.");
+  if (typeof claims["exp"] !== "number" || claims["exp"] < now - 30) throw new Error("id_token expirado.");
+  if (expectedNonce && claims["nonce"] !== expectedNonce) throw new Error("Nonce inválido.");
   return claims;
 }
 
@@ -228,7 +228,7 @@ export async function handleIdGuardianSsoRequest(request: Request, env?: unknown
 
     let saved: { state: string; nonce: string; codeVerifier: string; next: string; exp: number };
     try {
-      saved = JSON.parse(new TextDecoder().decode(fromBase64Url(payloadB64)));
+      saved = JSON.parse(new TextDecoder().decode(fromBase64Url(payloadB64!)));
     } catch {
       return redirectToAuthError(url.origin, "corrupted_sso_state");
     }
@@ -263,16 +263,16 @@ export async function handleIdGuardianSsoRequest(request: Request, env?: unknown
         saved.nonce,
       );
 
-      const email = typeof claims.email === "string" ? claims.email.trim().toLowerCase() : "";
-      const emailVerified = claims.email_verified === true;
+      const email = typeof claims["email"] === "string" ? claims["email"].trim().toLowerCase() : "";
+      const emailVerified = claims["email_verified"] === true;
       if (!email || !emailVerified) {
         return redirectToAuthError(url.origin, "email_not_verified");
       }
 
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const fullName = typeof claims.name === "string" ? claims.name.trim() : undefined;
-      const idgSub = typeof claims.sub === "string" ? claims.sub : undefined;
-      const idgLevel = typeof claims.identity_level === "string" ? claims.identity_level : undefined;
+      const fullName = typeof claims["name"] === "string" ? claims["name"].trim() : undefined;
+      const idgSub = typeof claims["sub"] === "string" ? claims["sub"] : undefined;
+      const idgLevel = typeof claims["identity_level"] === "string" ? claims["identity_level"] : undefined;
 
       // Garante existência da conta no Supabase Auth (idempotente se já existir)
       await supabaseAdmin.auth.admin
@@ -283,7 +283,7 @@ export async function handleIdGuardianSsoRequest(request: Request, env?: unknown
             ...(fullName ? { full_name: fullName } : {}),
             id_guardian_sub: idgSub,
             id_guardian_level: idgLevel,
-            id_guardian_verified: Boolean(claims.has_active_id_guardian),
+            id_guardian_verified: Boolean(claims["has_active_id_guardian"]),
           },
         })
         .catch(() => {});

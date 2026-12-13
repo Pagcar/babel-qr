@@ -143,7 +143,7 @@ export async function handleTouristTalkPartnerApiRequest(request: Request, env?:
     const origin = "https://touristtalk.com.br";
 
     if (url.pathname === "/api/v1/partner/channels/list") {
-      const orgSlug = slugify(String(body.orgSlug || body.orgId || ""));
+      const orgSlug = slugify(String(body["orgSlug"] || body["orgId"] || ""));
       if (!orgSlug) {
         return Response.json({ ok: false, error: "orgSlug obrigatório." }, { status: 400 });
       }
@@ -183,12 +183,12 @@ export async function handleTouristTalkPartnerApiRequest(request: Request, env?:
     }
 
     if (url.pathname === "/api/v1/partner/channels/create") {
-      const orgSlug = String(body.orgSlug || body.orgId || "").trim();
-      const orgName = String(body.orgName || "Empresa Parceira").trim();
-      const label = String(body.label || "Recepção Multilíngue").trim().slice(0, 80);
-      const headline = String(body.headline || `Atendimento em 27 idiomas — ${orgName}`).trim().slice(0, 120);
+      const orgSlug = String(body["orgSlug"] || body["orgId"] || "").trim();
+      const orgName = String(body["orgName"] || "Empresa Parceira").trim();
+      const label = String(body["label"] || "Recepção Multilíngue").trim().slice(0, 80);
+      const headline = String(body["headline"] || `Atendimento em 27 idiomas — ${orgName}`).trim().slice(0, 120);
       const subline = String(
-        body.subline || "Escaneie o QR Code, escolha seu idioma e converse sem instalar aplicativo.",
+        body["subline"] || "Escaneie o QR Code, escolha seu idioma e converse sem instalar aplicativo.",
       )
         .trim()
         .slice(0, 180);
@@ -200,8 +200,8 @@ export async function handleTouristTalkPartnerApiRequest(request: Request, env?:
       const merchant = await resolveOrCreateMerchant(supabaseAdmin, {
         orgSlug,
         orgName,
-        category: body.category ? String(body.category) : "hotelaria",
-        ownerEmail: body.ownerEmail ? String(body.ownerEmail) : undefined,
+        category: body["category"] ? String(body["category"]) : "hotelaria",
+        ...(body["ownerEmail"] ? { ownerEmail: String(body["ownerEmail"]) } : {}),
       });
 
       const publicCode = randomCode("idg");
