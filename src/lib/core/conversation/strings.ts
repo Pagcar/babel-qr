@@ -80,6 +80,10 @@ export interface ConversationStrings {
   merchant: string;
   attendantServing: (name: string) => string;
   talkingWith: (peerName: string) => string;
+  otherPerson: string;
+  leave: string;
+  confirmEnd: string;
+  keepTalking: string;
   // Microfone
   micPermissionNeeded: string;
   micDenied: string;
@@ -125,12 +129,12 @@ const pt: ConversationStrings = {
   translating: "Traduzindo…",
   playing: "Reproduzindo…",
   voice: {
-    record: "Gravar", stop: "Parar", listen: "Ouvir", discard: "Apagar", send: "ENVIAR",
+    record: "Toque para falar", stop: "Parar", listen: "Ouvir", discard: "Apagar", send: "ENVIAR",
     recorded: "Áudio gravado", translatedOk: "Traduzido ✓", translationFailed: "Falha na tradução",
     sendFailed: "Não enviado", received: "Áudios recebidos", queued: "Aguardando",
     playingNow: "Reproduzindo…", played: "Reproduzido", blockedHint: "Toque em Ativar som para ouvir a fila",
     waitPlayback: "Aguarde o áudio recebido terminar para gravar",
-    hint: "Grave, revise e toque em ENVIAR. Você pode enviar vários áudios seguidos.",
+    hint: "Toque no microfone, fale e toque na seta verde para enviar.",
     sessionClosed: "Conversa encerrada: não é possível enviar áudio.", audio: (n) => `Áudio ${n}`,
   },
   connected: "Conectado",
@@ -155,6 +159,10 @@ const pt: ConversationStrings = {
   merchant: "Comerciante",
   attendantServing: (n) => `Atendido por ${n}`,
   talkingWith: (p) => `Você está falando com ${p}`,
+  otherPerson: "Outra pessoa",
+  leave: "Sair da conversa",
+  confirmEnd: "Encerrar?",
+  keepTalking: "Continuar",
   micPermissionNeeded: "Permita o microfone para falar",
   micDenied: "Microfone bloqueado. Libere nas configurações do navegador.",
   micUnavailable: "Nenhum microfone encontrado neste aparelho.",
@@ -198,12 +206,12 @@ const en: ConversationStrings = {
   translating: "Translating…",
   playing: "Playing…",
   voice: {
-    record: "Record", stop: "Stop", listen: "Listen", discard: "Delete", send: "SEND",
+    record: "Tap to speak", stop: "Stop", listen: "Listen", discard: "Delete", send: "SEND",
     recorded: "Recorded audio", translatedOk: "Translated ✓", translationFailed: "Translation failed",
     sendFailed: "Not sent", received: "Received audio", queued: "Waiting",
     playingNow: "Playing…", played: "Played", blockedHint: "Tap Enable sound to hear the queue",
     waitPlayback: "Wait for the received audio to finish before recording",
-    hint: "Record, review and tap SEND. You can send several messages in a row.",
+    hint: "Tap the mic, speak, then tap the green arrow to send.",
     sessionClosed: "Conversation ended: audio can't be sent.", audio: (n) => `Audio ${n}`,
   },
   connected: "Connected",
@@ -228,6 +236,10 @@ const en: ConversationStrings = {
   merchant: "Merchant",
   attendantServing: (n) => `Assisted by ${n}`,
   talkingWith: (p) => `You are talking to ${p}`,
+  otherPerson: "Other person",
+  leave: "Leave conversation",
+  confirmEnd: "End?",
+  keepTalking: "Keep talking",
   micPermissionNeeded: "Allow the microphone to speak",
   micDenied: "Microphone blocked. Enable it in your browser settings.",
   micUnavailable: "No microphone found on this device.",
@@ -271,12 +283,12 @@ const es: ConversationStrings = {
   translating: "Traduciendo…",
   playing: "Reproduciendo…",
   voice: {
-    record: "Grabar", stop: "Parar", listen: "Escuchar", discard: "Borrar", send: "ENVIAR",
+    record: "Toca para hablar", stop: "Parar", listen: "Escuchar", discard: "Borrar", send: "ENVIAR",
     recorded: "Audio grabado", translatedOk: "Traducido ✓", translationFailed: "Error de traducción",
     sendFailed: "No enviado", received: "Audios recibidos", queued: "En espera",
     playingNow: "Reproduciendo…", played: "Reproducido", blockedHint: "Toca Activar sonido para oír la cola",
     waitPlayback: "Espera a que termine el audio recibido para grabar",
-    hint: "Graba, revisa y toca ENVIAR. Puedes enviar varios audios seguidos.",
+    hint: "Toca el micrófono, habla y toca la flecha verde para enviar.",
     sessionClosed: "Conversación finalizada: no se puede enviar audio.", audio: (n) => `Audio ${n}`,
   },
   connected: "Conectado",
@@ -301,6 +313,10 @@ const es: ConversationStrings = {
   merchant: "Comerciante",
   attendantServing: (n) => `Atendido por ${n}`,
   talkingWith: (p) => `Estás hablando con ${p}`,
+  otherPerson: "Otra persona",
+  leave: "Salir de la conversación",
+  confirmEnd: "¿Terminar?",
+  keepTalking: "Continuar",
   micPermissionNeeded: "Permite el micrófono para hablar",
   micDenied: "Micrófono bloqueado. Actívalo en la configuración del navegador.",
   micUnavailable: "No se encontró ningún micrófono en este dispositivo.",

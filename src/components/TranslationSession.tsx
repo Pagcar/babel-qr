@@ -56,10 +56,9 @@ function peerNameOf(
   s: ConversationStrings,
   conv: { youAre: "tourist" | "merchant"; merchantName: string | null; attendantName: string | null },
 ) {
-  if (conv.youAre === "tourist") {
-    return conv.attendantName ?? conv.merchantName ?? s.merchant;
-  }
-  return s.tourist;
+  // Na conversa não há papéis: só "você" e "a outra pessoa".
+  void conv;
+  return s.otherPerson;
 }
 
 export function TranslationSession({
@@ -196,7 +195,7 @@ export function TranslationSession({
   convRef.current = conv;
 
   const peerName = peerNameOf(S, conv);
-  const meLabel = conv.youAre === "tourist" ? S.tourist : S.merchant;
+  const [confirmEnd, setConfirmEnd] = useState(false);
 
   // ---------- Mídia (mic + interpretador) ----------
 
@@ -430,6 +429,31 @@ export function TranslationSession({
     setDraft({ state: "RECORDED", id: crypto.randomUUID(), clip });
   }
 
+  /** Lixeira durante a fala: descarta sem enviar. */
+  function onCancelRecording() {
+    const rec = recorderRef.current;
+    recorderRef.current = null;
+    holdRef.current.recording = false;
+    refreshHold();
+    conv.sendTurn("NONE", role);
+    rec?.cancel();
+    setDraft(null);
+  }
+
+  /** Seta verde: para e envia na hora, como no WhatsApp. */
+  function onStopAndSend() {
+    const rec = recorderRef.current;
+    recorderRef.current = null;
+    holdRef.current.recording = false;
+    refreshHold();
+    conv.sendTurn("NONE", role);
+    if (!rec) return;
+    const clip = rec.stop();
+    setDraft(null);
+    if (clip.durationMs < 400) return;
+    sendClip(crypto.randomUUID(), clip);
+  }
+
   function onListen() {
     if (draft?.state !== "RECORDED" || queueRef.current?.current) return;
     reviewRef.current?.pause();
@@ -463,6 +487,10 @@ export function TranslationSession({
     refreshHold();
     const { id, clip } = draft;
     setDraft(null); // já pode gravar o próximo — sem esperar resposta
+    sendClip(id, clip);
+  }
+
+  function sendClip(id: string, clip: RecordedClip) {
     setMsgs((prev) => [
       ...prev.slice(-40),
       {
@@ -576,7 +604,7 @@ export function TranslationSession({
         {/* Quem é quem + cronômetro */}
         <div className="flex items-center justify-between gap-4">
           <div className="text-lg font-semibold">
-            <span aria-hidden>{src.flag}</span> {S.you}: {meLabel} · {src.label}
+            <span aria-hidden>{src.flag}</span> {S.you} · {src.label}
             <span className="mx-2 text-muted-foreground">↔</span>
             <span aria-hidden>{dst.flag}</span> {peerName}
           </div>
@@ -584,7 +612,25 @@ export function TranslationSession({
             <div className="font-display text-2xl tabular-nums">{fmt(elapsed)}</div>
           ) : null}
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">{S.talkingWith(peerName)}</p>
+        {state === "ACTIVE" || state === "ACCEPTED" ? (
+          <div className="mt-1 text-right">
+            {confirmEnd ? (
+              <span className="inline-flex items-center gap-2 text-sm">
+                <span className="text-muted-foreground">{S.confirmEnd}</span>
+                <button type="button" onClick={() => setConfirmEnd(false)} className="font-semibold text-primary underline">
+                  {S.keepTalking}
+                </button>
+                <button type="button" onClick={() => { setConfirmEnd(false); void onEnd(); }} className="font-semibold text-destructive underline">
+                  {S.endConversation}
+                </button>
+              </span>
+            ) : (
+              <button type="button" onClick={() => setConfirmEnd(true)} className="text-xs text-muted-foreground underline">
+                {S.leave}
+              </button>
+            )}
+          </div>
+        ) : null}
         {conv.attendantName && conv.youAre === "tourist" ? (
           <p className="text-sm text-muted-foreground">🎧 {S.attendantServing(conv.attendantName)}</p>
         ) : null}
@@ -716,10 +762,13 @@ export function TranslationSession({
                 ⏳ {S.enableMic}
               </button>
             ) : draft?.state === "RECORDING" ? (
-              <div className="grid gap-3 rounded-2xl border border-destructive p-4 text-center">
-                <p className="text-lg font-bold">🔴 {S.recording} · {fmt(recSeconds)}</p>
-                <button type="button" onClick={onStopRecording} className="btn-base btn-danger w-full py-5 text-xl">
-                  ⏹ {S.voice.stop}
+              <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-full bg-secondary p-2">
+                <button type="button" onClick={onCancelRecording} aria-label={S.voice.discard} className="grid h-14 w-14 place-items-center rounded-full bg-destructive/10 text-2xl text-destructive">
+                  🗑
+                </button>
+                <p className="min-w-0 truncate text-center text-lg font-bold tabular-nums">🔴 {fmt(recSeconds)}</p>
+                <button type="button" onClick={onStopAndSend} aria-label={S.voice.send} className="grid h-14 w-14 place-items-center rounded-full bg-[#25D366] text-2xl text-white">
+                  ➤
                 </button>
               </div>
             ) : draft?.state === "RECORDED" ? (
@@ -745,14 +794,18 @@ export function TranslationSession({
                 </button>
               </div>
             ) : (
-              <button
-                type="button"
-                onClick={onRecord}
-                disabled={state !== "ACTIVE" || Boolean(playingId)}
-                className="btn-base btn-primary w-full py-6 text-2xl disabled:opacity-60"
-              >
-                🎙 {S.voice.record}
-              </button>
+              <div className="grid justify-items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onRecord}
+                  disabled={state !== "ACTIVE" || Boolean(playingId)}
+                  aria-label={S.voice.record}
+                  className="grid h-20 w-20 place-items-center rounded-full bg-[#25D366] text-4xl text-white shadow-lg disabled:opacity-50"
+                >
+                  🎙
+                </button>
+                <span className="font-semibold">{S.voice.record}</span>
+              </div>
             )}
             <p className="text-center text-sm text-muted-foreground">
               {playingId && !draft ? S.voice.waitPlayback : S.voice.hint}
@@ -850,9 +903,6 @@ export function TranslationSession({
               </div>
             ) : null}
 
-            <button type="button" onClick={() => void onEnd()} className="btn-base btn-danger w-full text-lg">
-              ■ {S.endConversation}
-            </button>
           </div>
         ) : null}
 
