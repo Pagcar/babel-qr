@@ -46,6 +46,32 @@ export type UtteranceAction =
 /** Estado persistido no servidor (autoridade). */
 export type ServerUtteranceStatus = "SENT" | "TRANSLATED" | "TRANSLATION_FAILED";
 
+/** Shared turn rule for both demo and paid conversations; language-independent. */
+export interface LatestTurnUtterance {
+  seq: number;
+  mine: boolean;
+  status: ServerUtteranceStatus;
+  confirmedAt: string;
+  playbackCompletedAt: string | null;
+}
+
+export type TurnBlock = "processing" | "reply" | "playback" | null;
+
+/** Both peers use the same tie-breaker if they tap the mic simultaneously. */
+export function acceptPeerTurn(localPhase: string, localRole: "host" | "guest", peerPhase: string): boolean {
+  return localPhase !== "USER_SPEAKING" || (peerPhase === "USER_SPEAKING" && localRole === "guest");
+}
+
+export function utteranceTurnBlock(latest: LatestTurnUtterance | null, now = Date.now()): TurnBlock {
+  if (!latest || latest.status === "TRANSLATION_FAILED") return null;
+  // A crashed sender must not leave either person locked forever.
+  if (latest.status === "SENT") {
+    return now - new Date(latest.confirmedAt).getTime() < 60_000 ? "processing" : null;
+  }
+  if (latest.mine) return "reply";
+  return latest.playbackCompletedAt ? null : "playback";
+}
+
 const T: Partial<Record<UtteranceState, Partial<Record<UtteranceAction, UtteranceState>>>> = {
   RECORDING: { stop: "RECORDED", discard: "DISCARDED" },
   RECORDED: { send: "SENDING", discard: "DISCARDED" },

@@ -23,3 +23,8 @@
 
 - 2026-11-14: melhorias de atendimento remoto e /airbnb verificadas no preview; aguardam autorização de publicação. Após publicar, conferir sitemap de 91 URLs e cobertura de indexação sem prometer posição ou inclusão automática.
 - 2026-11-14: quatro correções de segurança selecionadas implementadas e testadas; aguardam publicação autorizada. Demais alertas não alterados. Após publicar, reavaliar por análise profunda; teste live Efí e revogação em aparelhos reais continuam [NV].
+
+## 2026-12-15 — Turnos alternados
+- Lógica compartilhada e proteção de envio verificadas em testes locais; alterações não publicadas.
+- Verificação visual bloqueada: /@oj-start/client-entry.js retorna 404; dev-server relata import protection em imports server-only dentro do handler existente de createSession. Um reinício e alterações temporárias de sintaxe não resolveram; tentativas revertidas para não mudar criação de sessões. Precisa corrigir o compilador da prévia antes do aceite visual.
+- Após carregamento da prévia, homologar turnos, autoplay/Ativar som e cancelamento em dois aparelhos reais, com voz real e QR legítimo. Não criar pessoas/anúncios/negociações fictícias nem gerar cobranças para testar.

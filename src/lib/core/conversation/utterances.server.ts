@@ -19,7 +19,7 @@
  * chegada no websocket e ordem de processamento do navegador nunca ordenam.
  */
 
-import { isServerStatus, type ServerUtteranceStatus } from "./utterance-machine";
+import { isServerStatus, utteranceTurnBlock, type ServerUtteranceStatus } from "./utterance-machine";
 
 type AnyClient = { from: (table: string) => any };
 
@@ -54,12 +54,13 @@ export interface UtteranceRow {
   confirmedAt: string;
   deliveredAt: string | null;
   playbackStartedAt: string | null;
+  playbackCompletedAt: string | null;
   status: ServerUtteranceStatus;
   audioMs: number;
 }
 
 const COLUMNS =
-  "utterance_id, seq, sender_identity, sender_party, from_language, to_language, original, translated, confirmed_at, delivered_at, playback_started_at, status, audio_ms";
+  "utterance_id, seq, sender_identity, sender_party, from_language, to_language, original, translated, confirmed_at, delivered_at, playback_started_at, playback_completed_at, status, audio_ms";
 
 function mapRow(row: any): UtteranceRow {
   return {
@@ -74,6 +75,7 @@ function mapRow(row: any): UtteranceRow {
     confirmedAt: String(row.confirmed_at),
     deliveredAt: row.delivered_at ?? null,
     playbackStartedAt: row.playback_started_at ?? null,
+    playbackCompletedAt: row.playback_completed_at ?? null,
     status: isServerStatus(row.status) ? row.status : "TRANSLATED",
     audioMs: Number(row.audio_ms ?? 0),
   };
@@ -93,15 +95,16 @@ async function findByUtteranceId(
   return data ? mapRow(data) : null;
 }
 
-async function nextSeq(db: AnyClient, roomKey: string): Promise<number> {
-  const { data } = await db
+export async function latestUtterance(db: AnyClient, roomKey: string): Promise<UtteranceRow | null> {
+  const { data, error } = await db
     .from("conversation_utterances")
-    .select("seq")
+    .select(COLUMNS)
     .eq("room_key", roomKey)
     .order("seq", { ascending: false })
     .limit(1)
     .maybeSingle();
-  return Number(data?.seq ?? 0) + 1;
+  if (error) throw new Error("utterance_state_unavailable");
+  return data ? mapRow(data) : null;
 }
 
 /**
@@ -131,7 +134,11 @@ export async function recordUtterance(db: AnyClient, input: UtteranceInput): Pro
   // Corrida entre dois envios simultâneos: o índice único (room_key, seq) e
   // (room_key, utterance_id) resolvem; em conflito relemos o vencedor.
   for (let attempt = 0; attempt < 4; attempt++) {
-    const seq = await nextSeq(db, input.roomKey);
+    const latest = await latestUtterance(db, input.roomKey);
+    if (utteranceTurnBlock(latest ? { ...latest, mine: latest.senderIdentity === input.senderIdentity } : null)) {
+      throw new Error("conversation_turn_wait");
+    }
+    const seq = (latest?.seq ?? 0) + 1;
     const { data, error } = await db
       .from("conversation_utterances")
       .insert({ ...row, seq })
@@ -190,13 +197,14 @@ export async function markPlaybackCompleted(
   utteranceIds: string[],
 ): Promise<void> {
   if (utteranceIds.length === 0) return;
-  await db
+  const { error } = await db
     .from("conversation_utterances")
     .update({ playback_completed_at: new Date().toISOString() })
     .eq("room_key", roomKey)
     .neq("sender_identity", recipientIdentity)
     .is("playback_completed_at", null)
     .in("utterance_id", utteranceIds.slice(0, 50));
+  if (error) throw new Error("playback_confirmation_unavailable");
 }
 
 /** Falas posteriores a `afterSeq`, sempre na ordem do servidor. */

@@ -53,7 +53,7 @@ export interface ConversationStrings {
     record: string; stop: string; listen: string; discard: string; send: string;
     recorded: string; translatedOk: string; translationFailed: string; sendFailed: string;
     received: string; queued: string; playingNow: string; played: string; blockedHint: string;
-    waitPlayback: string; hint: string; sessionClosed: string; audio: (n: number) => string;
+    waitPlayback: string; waitReply: string; hint: string; sessionClosed: string; audio: (n: number) => string;
   };
   // Presença / reconexão
   connected: string;
@@ -134,6 +134,7 @@ const pt: ConversationStrings = {
     sendFailed: "Não enviado", received: "Áudios recebidos", queued: "Aguardando",
     playingNow: "Reproduzindo…", played: "Reproduzido", blockedHint: "Toque em Ativar som para ouvir a fila",
     waitPlayback: "Aguarde o áudio recebido terminar para gravar",
+    waitReply: "Aguarde a outra pessoa responder. Depois será sua vez de falar.",
     hint: "Toque no microfone, fale e toque na seta verde para enviar.",
     sessionClosed: "Conversa encerrada: não é possível enviar áudio.", audio: (n) => `Áudio ${n}`,
   },
@@ -211,6 +212,7 @@ const en: ConversationStrings = {
     sendFailed: "Not sent", received: "Received audio", queued: "Waiting",
     playingNow: "Playing…", played: "Played", blockedHint: "Tap Enable sound to hear the queue",
     waitPlayback: "Wait for the received audio to finish before recording",
+    waitReply: "Wait for the other person to reply. Then it will be your turn to speak.",
     hint: "Tap the mic, speak, then tap the green arrow to send.",
     sessionClosed: "Conversation ended: audio can't be sent.", audio: (n) => `Audio ${n}`,
   },
@@ -288,6 +290,7 @@ const es: ConversationStrings = {
     sendFailed: "No enviado", received: "Audios recibidos", queued: "En espera",
     playingNow: "Reproduciendo…", played: "Reproducido", blockedHint: "Toca Activar sonido para oír la cola",
     waitPlayback: "Espera a que termine el audio recibido para grabar",
+    waitReply: "Espera a que la otra persona responda. Después será tu turno de hablar.",
     hint: "Toca el micrófono, habla y toca la flecha verde para enviar.",
     sessionClosed: "Conversación finalizada: no se puede enviar audio.", audio: (n) => `Audio ${n}`,
   },

@@ -1,5 +1,11 @@
 # TouristTalk — Homologação (Fase A → C)
 
+## Turnos alternados (2026-12-15)
+- [x] Aplicar trava compartilhada de gravação, tradução, reprodução e espera de resposta.
+- [x] Testar regras e preservar catálogo de tradução pago; textos PT/EN/ES na mesma tela.
+- [ ] Validar interface ativa e voz em dois aparelhos — bloqueado pelo client-entry 404 da prévia; teste real depende de dois dispositivos.
+- [x] Registrar evidências e limites de testes; publicação não solicitada.
+
 ## Atendimento remoto e descoberta (2026-11-14)
 - [x] Completar CTAs dos cenários, atalhos e navegação cruzada entre os oito segmentos existentes; validar PT/EN e celular.
 - [x] Conectar os quatro cartões da Home e criar /airbnb com a estrutura compartilhada.

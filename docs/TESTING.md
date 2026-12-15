@@ -40,3 +40,13 @@ autorização, RBAC, capacidades, entitlements, flags/admin, máquina de convers
 - Verificação básica de segurança concluída sem alertas; não executa análise profunda de código. Somente quatro registros selecionados marcados corrigidos, demais preservados.
 - Metadados de todas as páginas inspecionados: nenhum head ausente em página de conteúdo; layout autenticado e verificação Google não são páginas de conteúdo. Sem alterações SEO.
 - Sem build/typecheck manual (harness automático), publicação ou chamadas a provedores reais. Tokens Azure previamente emitidos expiram em até 540 segundos; revogação antecipada e testes em aparelhos reais [NV].
+
+## 2026-12-15 — Turnos alternados compartilhados
+- Testes novos em tests/core/conversation-turns.test.ts: alternância, envio simultâneo em persistência in-memory, idempotência, espera por reprodução, falhas, timeout SENT e catálogo pago de 27 idiomas; nenhum acesso ao banco real/provedor de voz.
+- Vitest completo: 209 testes passaram; 14 suítes legadas não carregam bun:test no Vitest. Mesmas suítes passaram no Bun (331 testes antes do último teste de desempate); execução final registrada abaixo. Não alterados testes legados fora do escopo.
+- Segurança básica: nenhum achado; teste de segredos passou; rg ID_GUARDIAN_API_KEY|VIO_API_KEY em arquivos de navegador vazio. Não executada análise profunda, nem alterados findings.
+- Auditoria PagCar exigida nas instruções: scripts/auditoria/rodar-tudo.sh não existe neste TouristTalk; impossível executar APIs/fluxos ID Guardian que não estão neste projeto. Não criada implementação substituta.
+- Chromium 1280×1800: abriu /demo/LOCALTEST?t=local-fixture (sem criar dados), mas permaneceu em Entrando na sala porque client-entry.js retorna 404. Dev-server: erro de import protection em sessions.functions→sessions.server/identity.server; um reinício sem resolução. Tentativas de refatorar somente sintaxe revertidas. Interface ativa e voz bilateral NÃO TESTADAS.
+- Build automático dos arquivos alterados: OK; log de tipos não inclui a falha de bundle client do dev-server. Não publicar sem teste de conversa real.
+
+- Resultado final (2026-12-15 10:15 UTC): Bun **333 pass / 0 fail**, 43 arquivos; Vitest focado **16 pass / 0 fail** (13 regras de turnos + 3 de segredos). Todas as 25 suítes compatíveis com Vitest tinham passado (210 testes antes do teste final de confirmação). Build automático final 10:15:36 UTC **OK**; client-entry continua **404**. Sem teste de voz real, sem cobrança, sem publicação.

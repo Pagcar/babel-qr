@@ -523,7 +523,7 @@ export const pullUtterances = createServerFn({ method: "POST" })
   .inputValidator(parsePullInput)
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { listUtterancesSince, markDelivered, markPlaybackStarted, markPlaybackCompleted } = await import(
+    const { listUtterancesSince, latestUtterance, markDelivered, markPlaybackStarted, markPlaybackCompleted } = await import(
       "./core/conversation/utterances.server"
     );
 
@@ -548,6 +548,7 @@ export const pullUtterances = createServerFn({ method: "POST" })
     }
 
     const rows = await listUtterancesSince(supabaseAdmin, participant.roomKey, data.afterSeq);
+    const latest = await latestUtterance(supabaseAdmin, participant.roomKey);
 
     // "Entregue" é fato do aparelho destinatário, nunca do remetente.
     const incoming = rows.filter(
@@ -561,6 +562,13 @@ export const pullUtterances = createServerFn({ method: "POST" })
     );
 
     return {
+      latest: latest ? {
+        seq: latest.seq,
+        mine: latest.senderIdentity === participant.identity,
+        status: latest.status,
+        confirmedAt: latest.confirmedAt,
+        playbackCompletedAt: latest.playbackCompletedAt,
+      } : null,
       utterances: rows.map((r) => ({
         utteranceId: r.utteranceId,
         seq: r.seq,

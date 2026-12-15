@@ -6,9 +6,9 @@
  *
  * O atendimento é uma conversa por MENSAGENS DE VOZ traduzidas, não uma
  * ligação contínua:
- *   Gravar → Parar → Ouvir/Apagar → ENVIAR → ACK do servidor → Traduzir →
+ *   Falar → ENVIAR → ACK do servidor → Traduzir →
  *   entrega → fila do receptor → reprodução de UM áudio por vez.
- * - vários áudios seguidos são permitidos (sem alternância rígida);
+ * - turnos alternados: envio aguarda resposta; receptor aguarda reprodução;
  * - gravação/revisão são locais: não chamam o Azure e não consomem minutos;
  * - a fila de reprodução é única por aparelho (PlaybackQueue) e serializada;
  * - encerramento nunca é ambíguo (quem encerrou é sempre nomeado);
@@ -108,6 +108,7 @@ export function TranslationSession({
   const [recTick, setRecTick] = useState(0);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [mediaStarting, setMediaStarting] = useState(false);
+  const sendingRef = useRef(false);
   // Som bloqueado pelo navegador: é um aviso, nunca um estado da conversa.
   const [soundBlocked, setSoundBlocked] = useState(false);
 
@@ -143,7 +144,7 @@ export function TranslationSession({
     patch(item.id, { state: "PLAYING" });
     convRef.current?.sendTurn("PLAYING", role);
     convRef.current?.markPlaybackStarted(item.id);
-    const r = await engine.play(item.toLanguage, item.translated);
+    const r = await engine.play(item.toLanguage, item.translated).catch(() => "failed" as const);
     setPlayingId(null);
     convRef.current?.sendTurn("NONE", role);
     if (r === "played") {
@@ -157,7 +158,8 @@ export function TranslationSession({
       queue.requeueFront(item.id);
     } else {
       patch(item.id, { state: "PLAYBACK_FAILED" });
-      queue.finished(item.id);
+      setSoundBlocked(true);
+      queue.requeueFront(item.id);
     }
   }
 
@@ -397,7 +399,7 @@ export function TranslationSession({
 
   function onRecord() {
     const stream = streamRef.current;
-    if (!mediaReady || !stream || conv.state !== "ACTIVE") return;
+    if (!mediaReady || !stream || !canRecord || sendingRef.current || recorderRef.current) return;
     // Proteção contra eco: não gravar por cima de um áudio recebido tocando.
     if (queueRef.current?.current) return;
     setError(null);
@@ -446,11 +448,13 @@ export function TranslationSession({
     recorderRef.current = null;
     holdRef.current.recording = false;
     refreshHold();
-    conv.sendTurn("NONE", role);
     if (!rec) return;
     const clip = rec.stop();
     setDraft(null);
-    if (clip.durationMs < 400) return;
+    if (clip.durationMs < 400) {
+      conv.sendTurn("NONE", role);
+      return;
+    }
     sendClip(crypto.randomUUID(), clip);
   }
 
@@ -486,11 +490,14 @@ export function TranslationSession({
     holdRef.current.reviewing = false;
     refreshHold();
     const { id, clip } = draft;
-    setDraft(null); // já pode gravar o próximo — sem esperar resposta
+    setDraft(null);
     sendClip(id, clip);
   }
 
   function sendClip(id: string, clip: RecordedClip) {
+    if (sendingRef.current) return;
+    sendingRef.current = true;
+    conv.sendTurn("PROCESSING", role);
     setMsgs((prev) => [
       ...prev.slice(-40),
       {
@@ -512,6 +519,8 @@ export function TranslationSession({
   async function deliver(id: string, clip: RecordedClip) {
     const c = convRef.current;
     if (!c) return;
+    sendingRef.current = true;
+    c.sendTurn("PROCESSING", role);
     patch(id, { state: "SENDING" });
     try {
       // Idempotente: o mesmo id reenviado devolve a mesma mensagem.
@@ -523,6 +532,8 @@ export function TranslationSession({
       });
     } catch {
       patch(id, { state: "SEND_FAILED" });
+      sendingRef.current = false;
+      c.sendTurn("NONE", role);
       return;
     }
     // Só depois do ACK do servidor o provedor de tradução é chamado.
@@ -547,6 +558,9 @@ export function TranslationSession({
     } catch {
       patch(id, { state: "TRANSLATION_FAILED", clip: undefined });
     }
+    sendingRef.current = false;
+    c.sendTurn(result ? "WAITING_OTHER" : "NONE", role);
+    void c.resync();
   }
 
   async function onEnd() {
@@ -565,6 +579,24 @@ export function TranslationSession({
   const terminal = TERMINAL_STATES.includes(state);
   const peerRecording =
     state === "ACTIVE" && conv.turn.phase === "USER_SPEAKING" && conv.turn.holderRole !== role;
+  const peerBusy = conv.turn.holderRole !== role &&
+    ["USER_SPEAKING", "PROCESSING", "TRANSLATING", "PLAYING"].includes(conv.turn.phase);
+  const sending = msgs.some((m) => m.mine && (m.state === "SENDING" || m.state === "PROCESSING"));
+  const queued = msgs.some((m) => !m.mine && ["QUEUED", "PLAYING", "PLAYBACK_FAILED"].includes(m.state));
+  const waitingText = conv.connection !== "online" || !conv.turnReady ? S.reconnecting
+    : playingId || queued || conv.turnBlock === "playback" ? S.voice.waitPlayback
+    : peerRecording ? S.waitPeer(peerName)
+    : sending || conv.turnBlock === "processing" ? S.translating
+    : conv.turnBlock === "reply" ? S.voice.waitReply
+    : peerBusy ? S.waitPeer(peerName) : null;
+  const canRecord = state === "ACTIVE" && waitingText === null;
+
+  // Resolve a simultaneous tap without sending or charging the losing draft.
+  useEffect(() => {
+    if (peerRecording && role === "guest" && recorderRef.current) {
+      onCancelRecording();
+    }
+  }, [peerRecording, role]);
   const received = msgs.filter((m) => !m.mine);
   const mine = msgs.filter((m) => m.mine);
   const recSeconds = draft?.state === "RECORDING" ? Math.floor((Date.now() - draft.startedAt) / 1000) : 0;
@@ -752,8 +784,8 @@ export function TranslationSession({
                   ? `🔴 ${S.recording}`
                   : playingId
                     ? `🔊 ${S.voice.playingNow}`
-                    : peerRecording
-                      ? `🎙️ ${peerName}…`
+                    : waitingText
+                      ? `⏳ ${waitingText}`
                       : `🎤 ${S.yourTurn}`}
             </div>
 
@@ -798,17 +830,17 @@ export function TranslationSession({
                 <button
                   type="button"
                   onClick={onRecord}
-                  disabled={state !== "ACTIVE" || Boolean(playingId)}
+                  disabled={!canRecord}
                   aria-label={S.voice.record}
                   className="grid h-20 w-20 place-items-center rounded-full bg-[#25D366] text-4xl text-white shadow-lg disabled:opacity-50"
                 >
                   🎙
                 </button>
-                <span className="font-semibold">{S.voice.record}</span>
+                <span className="text-center font-semibold">{waitingText ?? S.voice.record}</span>
               </div>
             )}
             <p className="text-center text-sm text-muted-foreground">
-              {playingId && !draft ? S.voice.waitPlayback : S.voice.hint}
+              {waitingText && !draft ? waitingText : S.voice.hint}
             </p>
 
             {/* Meus áudios enviados */}
@@ -836,7 +868,7 @@ export function TranslationSession({
                     </div>
                     {m.translated ? <p className="mt-1 text-muted-foreground">{m.original} → {m.translated}</p> : null}
                     {m.state === "SEND_FAILED" && m.clip ? (
-                      <button type="button" className="btn-base btn-secondary mt-2 w-full" onClick={() => void deliver(m.id, m.clip!)}>
+                      <button type="button" disabled={!canRecord} className="btn-base btn-secondary mt-2 w-full" onClick={() => void deliver(m.id, m.clip!)}>
                         {S.retry}
                       </button>
                     ) : null}

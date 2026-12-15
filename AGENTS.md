@@ -42,3 +42,5 @@ sempre via `LocalCommunicationService` (nunca Bluetooth direto) e tradução sem
 - Require a current merchant membership for assigned attendants in the shared session authorization gate. Why: removing a team member must revoke future session credentials and operations.
 - Reject Efí webhooks without a configured authentication secret in the shared handler. Why: optional network checks cannot authorize payment changes.
 - Use *.vitest.ts for suites requiring Vitest-specific module mocks. Why: the legacy Bun test runner must not execute incompatible mocking APIs.
+
+- Keep alternating-turn rules in CORE utterance-machine and the shared conversation hook/persistence, not route-specific flows; demo and paid QR must share behavior without narrowing the translation language catalog. Why: one turn authority avoids drift after reconnect.

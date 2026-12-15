@@ -11,7 +11,7 @@
  * - Timers de ring/ack/inatividade derivam dos timestamps do servidor.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { contiguousWatermark, type ServerUtteranceStatus } from "./utterance-machine";
+import { acceptPeerTurn, contiguousWatermark, utteranceTurnBlock, type LatestTurnUtterance, type TurnBlock, type ServerUtteranceStatus } from "./utterance-machine";
 import { connectPeer, type PeerChannel, type PeerMessage, type PeerRole } from "@/lib/peer";
 import {
   signalConversation,
@@ -96,6 +96,8 @@ export interface ConversationApi {
   notice: "no_counterpart" | "no_availability" | null;
   connection: ConnectionStatus;
   turn: TurnInfo;
+  turnBlock: TurnBlock;
+  turnReady: boolean;
   timeouts: ConversationTimeouts;
   callNotDelivered: boolean;
   inactivityWarningSeconds: number | null;
@@ -155,6 +157,10 @@ export function useConversation(opts: UseConversationOptions): ConversationApi {
   const [peerPresent, setPeerPresent] = useState(false);
   const [connection, setConnection] = useState<ConnectionStatus>("reconnecting");
   const [turn, setTurn] = useState<TurnInfo>({ holderRole: opts.role, phase: "NONE" });
+  const [latest, setLatest] = useState<LatestTurnUtterance | null>(null);
+  const [turnReady, setTurnReady] = useState(false);
+  const localTurnRef = useRef<TurnPhase>("NONE");
+  const peerTurnAtRef = useRef(0);
   const [timeouts, setTimeouts] = useState<ConversationTimeouts>(DEFAULT_TIMEOUTS);
   const [callNotDelivered, setCallNotDelivered] = useState(false);
   const [inactivityWarningSeconds, setInactivityWarningSeconds] = useState<number | null>(null);
@@ -321,6 +327,9 @@ export function useConversation(opts: UseConversationOptions): ConversationApi {
           return;
         }
         if (msg.type === "turn") {
+          // Simultaneous mic taps converge to one recorder (host wins ties).
+          if (!acceptPeerTurn(localTurnRef.current, opts.role, msg.phase)) return;
+          peerTurnAtRef.current = Date.now();
           setTurn({ holderRole: msg.holderRole, phase: msg.phase });
           return;
         }
@@ -422,6 +431,11 @@ export function useConversation(opts: UseConversationOptions): ConversationApi {
 
   const call = useCallback(async () => {
     setTurn({ holderRole: opts.role, phase: "NONE" });
+    localTurnRef.current = "NONE";
+    setLatest(null);
+    setTurnReady(false);
+    lastSeqRef.current = 0;
+    seenUtterancesRef.current.clear();
     setNotice(null);
     // O servidor decide se existe destinatário. Se não existir, ele devolve
     // IDLE + notice e a tela continua apenas aguardando — nunca "chamando".
@@ -459,12 +473,28 @@ export function useConversation(opts: UseConversationOptions): ConversationApi {
 
   const sendTurn = useCallback(
     (phase: TurnPhase, holderRole: PeerRole) => {
-      setTurn({ holderRole, phase });
+      localTurnRef.current = phase;
+      setTurn((current) => phase === "NONE" && current.holderRole !== holderRole &&
+        current.phase === "USER_SPEAKING" ? current : { holderRole, phase });
       channelRef.current?.send({ type: "turn", phase, holderRole, at: Date.now() });
       notifyActivity();
     },
     [notifyActivity],
   );
+
+  // Renew transient recording signals; expire a lost peer's signal safely.
+  useEffect(() => {
+    if (state !== "ACTIVE") return;
+    const id = setInterval(() => {
+      const phase = localTurnRef.current;
+      if (phase === "USER_SPEAKING" || phase === "PROCESSING" || phase === "PLAYING") {
+        channelRef.current?.send({ type: "turn", phase, holderRole: opts.role, at: Date.now() });
+      }
+      setTurn((t) => t.holderRole !== opts.role && t.phase !== "NONE" &&
+        Date.now() - peerTurnAtRef.current > 15_000 ? { holderRole: opts.role, phase: "NONE" } : t);
+    }, 5000);
+    return () => clearInterval(id);
+  }, [state, opts.role]);
 
   /**
    * Leitura autoritativa das falas novas — mesmo caminho para realtime e para
@@ -473,12 +503,22 @@ export function useConversation(opts: UseConversationOptions): ConversationApi {
   const pull = useCallback(async () => {
     if (pullingRef.current) return;
     pullingRef.current = true;
+    const playbackStarted = playbackQueueRef.current.splice(0, 20);
+    const playbackCompleted = playbackDoneRef.current.splice(0, 20);
     try {
-      const playbackStarted = playbackQueueRef.current.splice(0, 20);
-      const playbackCompleted = playbackDoneRef.current.splice(0, 20);
       const r = await pullUtterances({
         data: { ...signalPayload(), afterSeq: lastSeqRef.current, playbackStarted, playbackCompleted },
       });
+      setLatest((previous) => {
+        if (!previous || !r.latest || previous.seq < r.latest.seq) return r.latest;
+        if (previous.seq > r.latest.seq) return previous;
+        return {
+          ...r.latest,
+          status: r.latest.status === "SENT" && previous.status !== "SENT" ? previous.status : r.latest.status,
+          playbackCompletedAt: r.latest.playbackCompletedAt ?? previous.playbackCompletedAt,
+        };
+      });
+      setTurnReady(true);
       // Ordem de envio = ordem de entrega: a marca só avança por falas
       // resolvidas; uma fala ainda traduzindo segura as seguintes.
       const mark = contiguousWatermark(lastSeqRef.current, r.utterances);
@@ -491,6 +531,9 @@ export function useConversation(opts: UseConversationOptions): ConversationApi {
       }
       lastSeqRef.current = mark;
     } catch {
+      setTurnReady(false);
+      playbackQueueRef.current.unshift(...playbackStarted);
+      playbackDoneRef.current.unshift(...playbackCompleted);
       /* sem autorização/sala ainda: a próxima tentativa recupera */
     } finally {
       pullingRef.current = false;
@@ -514,6 +557,10 @@ export function useConversation(opts: UseConversationOptions): ConversationApi {
   const sendUtterance = useCallback(
     async (msg: { utteranceId: string; audioMs: number; fromLanguage: string; toLanguage: string }) => {
       const r = await sendUtteranceFn({ data: { ...signalPayload(), ...msg } });
+      setLatest((previous) => previous && previous.seq > r.seq ? previous : {
+        seq: r.seq, mine: true, status: r.status,
+        confirmedAt: new Date().toISOString(), playbackCompletedAt: null,
+      });
       // A minha própria fala é acompanhada localmente: não a reapresento.
       seenUtterancesRef.current.add(r.utteranceId);
       notifyActivity();
@@ -527,6 +574,7 @@ export function useConversation(opts: UseConversationOptions): ConversationApi {
       msg: { utteranceId: string } & ({ ok: true; original: string; translated: string } | { ok: false }),
     ) => {
       const r = await completeUtteranceFn({ data: { ...signalPayload(), ...msg } });
+      setLatest((previous) => previous?.seq === r.seq ? { ...previous, status: r.status } : previous);
       channelRef.current?.send({ type: "utterance", utteranceId: r.utteranceId, seq: r.seq });
       return r;
     },
@@ -535,6 +583,7 @@ export function useConversation(opts: UseConversationOptions): ConversationApi {
 
   const markPlaybackCompleted = useCallback((utteranceId: string) => {
     playbackDoneRef.current.push(utteranceId);
+    void pullRef.current();
   }, []);
 
   /** Marca (na próxima leitura) que a reprodução começou neste aparelho. */
@@ -556,6 +605,8 @@ export function useConversation(opts: UseConversationOptions): ConversationApi {
     peerPresent,
     connection,
     turn,
+    turnBlock: utteranceTurnBlock(latest),
+    turnReady,
     timeouts,
     callNotDelivered,
     inactivityWarningSeconds,

@@ -19,7 +19,7 @@ Legenda de confiança: **[V]** verificado no código/testes na data indicada ·
 | Site público multilíngue + SEO (66 URLs no sitemap, hub de eventos, páginas de atendimento) | Implementado [V código]; publicação do hub de eventos [NV] |
 | Compra de pacotes de minutos (Stripe Checkout, Pix + cartão) | Implementado, flags ligadas, **chaves em modo teste** [NV: valores das flags no banco] |
 | Efí Pix | Preservada e **desativada** (`EFI_ROUTING_ENABLED=false`) [V] |
-| Conversação bilateral | Máquina de estados e servidor autoritativo implementados [V]; aceite com dois navegadores reais **pendente** [NV] |
+| Conversação bilateral | Turnos alternados na base compartilhada demo/QR/atendimento; regras de envio e catálogo pago testados [V 2026-12-15]; interface e voz bilateral **pendentes** (bundle da prévia indisponível) [NV] |
 | Offline | Arquitetura e licença implementadas [V]; uso real em campo [NV] |
 | GTM GTM-P8LK6DLJ | Instalado em `__root.tsx` [V] |
 | E-mails | Base Lovable Emails + seis templates de autenticação PT-BR com marca TouristTalk [V 2026-10-24]; domínio notify.touristtalk.com.br em verificação DNS; entrega ainda [NV]; sem gatilhos de e-mails do app |
@@ -162,3 +162,7 @@ Fase 2: tabela merchant_listings (RLS: público lê só publicado+moderation ok;
 - Alcance mundial (SEO/IA): sem meta tags geo de país; Schema.org areaServed Worldwide, ofertas USD/EUR/GBP/BRL; posicionamento EN global em positioning-facts.ts.
 
 - 2026-11-21: criada /trade-fairs (EN + 中文) para feiras, expos e megaeventos; termos B2B em llms/positioning-facts; cartaz de QR do painel com legenda EN/中文/ES.
+
+- 2026-12-15: trava de turno em TranslationSession/useConversation/utterance-machine/utterances.server; mesma base para demo, QR e atendimento, sem alterar catálogo de 27 idiomas ou cobrança. Envio aguarda resposta; receptor aguarda reprodução; servidor valida alternância com índice único de sequência existente. Interface mantém microfone/lixeira/seta e avisos PT/EN/ES. Testes detalhados em docs/TESTING.md. Prévia sem client-entry (404 por import protection em código existente de sessões); validação visual/voz bilateral [NV], nada publicado.
+
+- Evidência final de turnos (2026-12-15): 333 testes Bun passaram; 16 Vitest focados passaram; build automático OK. Erros de reprodução permitem reativar som/repetir sem liberar microfone antes da conclusão; falha de confirmação preserva ACK para recuperação. Validação visual ainda bloqueada pelo client-entry 404 da prévia.
