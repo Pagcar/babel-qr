@@ -880,39 +880,84 @@ export function TranslationSession({
         {/* Conversa ativa */}
         {state === "ACTIVE" || state === "ACCEPTED" ? (
           <div className="mt-5 grid gap-3">
-            {/* Faixa de estado: conversa por mensagens de voz, não ligação */}
+            {/* Faixa única de status em tempo real */}
             <div className="rounded-2xl bg-secondary p-3 text-center text-base font-bold" role="status">
               {state === "ACCEPTED"
                 ? `⏳ ${S.conversationStarted(peerName)}`
                 : draft?.state === "RECORDING"
                   ? `🔴 ${S.recording}`
                   : playingId
-                    ? `🔊 ${S.voice.playingNow}`
+                    ? `🔊 ${waitingText ?? S.voice.playingNow}`
                     : waitingText
                       ? `⏳ ${waitingText}`
-                      : `🎤 ${S.yourTurn}`}
+                      : `🎤 ${isPt ? "Sua vez! Toque no microfone para falar" : S.yourTurn}`}
             </div>
 
+            {/* Alerta imediato quando o navegador bloqueia o som automático */}
+            {soundBlocked || (!playingId && pendingReceived) ? (
+              <div className="grid gap-2 rounded-2xl border border-primary bg-primary/10 p-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (pendingReceived && !soundBlocked) {
+                      void onReplayReceived(pendingReceived);
+                    } else {
+                      void engineRef.current?.unlockAudio().then(() => {
+                        setSoundBlocked(false);
+                        if (queueRef.current?.pending.length) {
+                          queueRef.current.resume();
+                        } else if (pendingReceived) {
+                          void onReplayReceived(pendingReceived);
+                        }
+                      });
+                    }
+                  }}
+                  className="btn-base btn-primary w-full py-3 text-base font-bold"
+                >
+                  🔊 {isPt ? "Nova tradução recebida — Toque para ouvir" : "New translation — Tap to listen"}
+                </button>
+                <button
+                  type="button"
+                  onClick={onSkipBlockedPlayback}
+                  className="text-center text-xs text-muted-foreground underline"
+                >
+                  {isPt ? "Já li o texto — quero responder agora" : "I already read it — reply now"}
+                </button>
+              </div>
+            ) : null}
+
+            {/* Controles de voz estilo WhatsApp */}
             {!mediaReady ? (
               <button type="button" disabled className="btn-base btn-primary w-full text-lg opacity-70">
                 ⏳ {S.enableMic}
               </button>
             ) : draft?.state === "RECORDING" ? (
-              <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-full bg-secondary p-2">
+              <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-full bg-secondary p-2">
                 <button
                   type="button"
                   onClick={onCancelRecording}
                   aria-label={S.voice.discard}
-                  className="grid h-14 w-14 place-items-center rounded-full bg-destructive/10 text-2xl text-destructive"
+                  title={isPt ? "Apagar" : "Discard"}
+                  className="grid h-12 w-12 place-items-center rounded-full bg-destructive/10 text-xl text-destructive"
                 >
                   🗑
                 </button>
                 <p className="min-w-0 truncate text-center text-lg font-bold tabular-nums">🔴 {fmt(recSeconds)}</p>
                 <button
                   type="button"
+                  onClick={onStopRecording}
+                  aria-label={isPt ? "Ouvir antes de enviar" : "Review before sending"}
+                  title={isPt ? "Ouvir antes de enviar" : "Review before sending"}
+                  className="grid h-12 w-12 place-items-center rounded-full bg-background text-lg shadow-sm"
+                >
+                  ⏸
+                </button>
+                <button
+                  type="button"
                   onClick={onStopAndSend}
                   aria-label={S.voice.send}
-                  className="grid h-14 w-14 place-items-center rounded-full bg-[#25D366] text-2xl text-white"
+                  title={isPt ? "Enviar agora" : "Send now"}
+                  className="grid h-12 w-12 place-items-center rounded-full bg-[#25D366] text-xl text-white shadow"
                 >
                   ➤
                 </button>
@@ -939,114 +984,117 @@ export function TranslationSession({
                   type="button"
                   onClick={onSend}
                   disabled={state !== "ACTIVE"}
-                  className="btn-base btn-primary w-full py-5 text-xl"
+                  className="btn-base btn-primary w-full py-4 text-lg"
                 >
                   ➤ {S.voice.send}
                 </button>
               </div>
             ) : (
-              <div className="grid justify-items-center gap-2">
+              <div className="grid justify-items-center gap-1.5">
                 <button
                   type="button"
                   onClick={onRecord}
                   disabled={!canRecord}
                   aria-label={S.voice.record}
-                  className="grid h-20 w-20 place-items-center rounded-full bg-[#25D366] text-4xl text-white shadow-lg disabled:opacity-50"
+                  className="grid h-20 w-20 place-items-center rounded-full bg-[#25D366] text-4xl text-white shadow-lg transition-transform active:scale-95 disabled:opacity-40"
                 >
                   🎙
                 </button>
-                <span className="text-center font-semibold">{waitingText ?? S.voice.record}</span>
+                {canRecord ? (
+                  <span className="text-center text-sm font-semibold text-muted-foreground">
+                    {isPt ? "Toque para gravar" : S.voice.record}
+                  </span>
+                ) : null}
               </div>
             )}
-            <p className="text-center text-sm text-muted-foreground">
-              {waitingText && !draft ? waitingText : S.voice.hint}
-            </p>
 
-            {/* Meus áudios enviados */}
-            {mine.length ? (
-              <ul className="grid gap-2">
-                {mine.slice(-6).map((m) => (
-                  <li key={m.id} className="rounded-2xl bg-secondary p-3 text-sm">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold">
-                        🎙 {S.voice.audio(m.n)} · {fmt(Math.round(m.durationMs / 1000))}
-                      </span>
-                      <span className="text-muted-foreground">
-                        {m.state === "SENDING"
-                          ? S.sending
-                          : m.state === "SENT"
-                            ? `${S.sent} ✓`
-                            : m.state === "PROCESSING"
-                              ? `${S.sent} ✓ · ${S.translating}`
-                              : m.state === "TRANSLATED"
-                                ? S.voice.translatedOk
-                                : m.state === "SEND_FAILED"
-                                  ? S.voice.sendFailed
-                                  : S.voice.translationFailed}
-                      </span>
-                    </div>
-                    {m.translated ? (
-                      <p className="mt-1 text-muted-foreground">
-                        {m.original} → {m.translated}
-                      </p>
-                    ) : null}
-                    {m.state === "SEND_FAILED" && m.clip ? (
-                      <button
-                        type="button"
-                        disabled={!canRecord}
-                        className="btn-base btn-secondary mt-2 w-full"
-                        onClick={() => void deliver(m.id, m.clip!)}
-                      >
-                        {S.retry}
-                      </button>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-
-            {/* Fila do receptor: um áudio por vez */}
-            {received.length ? (
-              <div className="rounded-2xl bg-primary/10 p-3">
-                <p className="mb-2 text-sm font-bold">{S.voice.received}</p>
-                <ul className="grid gap-2">
-                  {received.slice(-8).map((m) => (
-                    <li key={m.id} className="text-sm">
-                      <span className="font-semibold">
-                        {m.state === "PLAYING" ? "▶" : m.state === "PLAYED" ? "✓" : m.state === "QUEUED" ? "○" : "⚠"}{" "}
-                        {S.voice.audio(m.n)}
-                      </span>{" "}
-                      <span className="text-muted-foreground">
-                        {m.state === "PLAYING"
-                          ? S.voice.playingNow
-                          : m.state === "PLAYED"
-                            ? S.voice.played
-                            : m.state === "QUEUED"
-                              ? S.voice.queued
-                              : S.voice.translationFailed}
-                      </span>
-                      {m.translated ? <p className="text-base font-semibold">{m.translated}</p> : null}
+            {/* Histórico unificado estilo WhatsApp (cronológico) */}
+            {msgs.length ? (
+              <ul className="grid gap-2.5 pt-1">
+                {msgs.slice(-14).map((m) =>
+                  m.mine ? (
+                    <li
+                      key={m.id}
+                      className="ml-6 rounded-2xl rounded-tr-sm bg-[#DCF8C6]/70 p-3 text-sm dark:bg-emerald-950/60"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span className="font-semibold text-foreground">
+                          🎙 {S.you} · {fmt(Math.round(m.durationMs / 1000))}
+                        </span>
+                        <span>
+                          {m.state === "SENDING"
+                            ? S.sending
+                            : m.state === "SENT"
+                              ? `${S.sent} ✓`
+                              : m.state === "PROCESSING"
+                                ? isPt
+                                  ? "Traduzindo..."
+                                  : S.translating
+                                : m.state === "TRANSLATED"
+                                  ? `${S.voice.translatedOk}`
+                                  : m.state === "SEND_FAILED"
+                                    ? S.voice.sendFailed
+                                    : S.voice.translationFailed}
+                        </span>
+                      </div>
+                      {m.original ? <p className="mt-1 font-medium text-foreground">{m.original}</p> : null}
+                      {m.translated ? <p className="mt-0.5 text-xs text-muted-foreground">→ {m.translated}</p> : null}
+                      {m.state === "SEND_FAILED" && m.clip ? (
+                        <button
+                          type="button"
+                          disabled={!canRecord}
+                          className="btn-base btn-secondary mt-2 w-full"
+                          onClick={() => void deliver(m.id, m.clip!)}
+                        >
+                          {S.retry}
+                        </button>
+                      ) : null}
                     </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-
-            {/* Som bloqueado pelo navegador: um toque resolve e a conversa
-                segue normalmente enquanto isso. */}
-            {soundBlocked ? (
-              <button
-                type="button"
-                onClick={() =>
-                  void engineRef.current?.unlockAudio().then(() => {
-                    setSoundBlocked(false);
-                    queueRef.current?.resume();
-                  })
-                }
-                className="btn-base btn-primary w-full"
-              >
-                🔈 {S.enableSound}
-              </button>
+                  ) : (
+                    <li
+                      key={m.id}
+                      className="mr-6 rounded-2xl rounded-tl-sm border border-primary/20 bg-primary/10 p-3 text-sm"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-muted-foreground">
+                          {peerName} ·{" "}
+                          {m.state === "PLAYING"
+                            ? isPt
+                              ? "Ouvindo..."
+                              : S.voice.playingNow
+                            : m.state === "PLAYED"
+                              ? "✓"
+                              : ""}
+                        </span>
+                        {m.translated ? (
+                          <button
+                            type="button"
+                            disabled={Boolean(playingId)}
+                            onClick={() => void onReplayReceived(m)}
+                            className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground disabled:opacity-50"
+                          >
+                            {playingId === m.id
+                              ? isPt
+                                ? "🔊 Ouvindo..."
+                                : "🔊 Playing..."
+                              : m.state === "PLAYED"
+                                ? isPt
+                                  ? "↻ Ouvir de novo"
+                                  : "↻ Replay"
+                                : isPt
+                                  ? "▶ Ouvir"
+                                  : "▶ Listen"}
+                          </button>
+                        ) : null}
+                      </div>
+                      {m.translated ? (
+                        <p className="mt-1.5 text-base font-semibold text-foreground">{m.translated}</p>
+                      ) : null}
+                      {m.original ? <p className="mt-0.5 text-xs text-muted-foreground">{m.original}</p> : null}
+                    </li>
+                  ),
+                )}
+              </ul>
             ) : null}
 
             {/* Aviso de inatividade com ação clara */}
