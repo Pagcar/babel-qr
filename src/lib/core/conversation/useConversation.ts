@@ -11,7 +11,14 @@
  * - Timers de ring/ack/inatividade derivam dos timestamps do servidor.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { acceptPeerTurn, contiguousWatermark, utteranceTurnBlock, type LatestTurnUtterance, type TurnBlock, type ServerUtteranceStatus } from "./utterance-machine";
+import {
+  acceptPeerTurn,
+  contiguousWatermark,
+  utteranceTurnBlock,
+  type LatestTurnUtterance,
+  type TurnBlock,
+  type ServerUtteranceStatus,
+} from "./utterance-machine";
 import { connectPeer, type PeerChannel, type PeerMessage, type PeerRole } from "@/lib/peer";
 import {
   signalConversation,
@@ -404,9 +411,7 @@ export function useConversation(opts: UseConversationOptions): ConversationApi {
       const sinceState = (now - stateUpdatedAtRef.current) / 1000;
       const sinceActivity = (now - lastActivityAtRef.current) / 1000;
 
-      setCallNotDelivered(
-        isCallerRef.current && s === "RINGING" && sinceState >= timeouts.ackTimeoutSeconds,
-      );
+      setCallNotDelivered(isCallerRef.current && s === "RINGING" && sinceState >= timeouts.ackTimeoutSeconds);
 
       if (isCallPhase(s) && sinceState >= timeouts.ringTimeoutSeconds) {
         void signal("timeout").catch(() => undefined);
@@ -418,9 +423,7 @@ export function useConversation(opts: UseConversationOptions): ConversationApi {
           void signal("timeout").catch(() => undefined);
           return;
         }
-        setInactivityWarningSeconds(
-          remaining <= timeouts.warningBeforeTimeoutSeconds ? Math.ceil(remaining) : null,
-        );
+        setInactivityWarningSeconds(remaining <= timeouts.warningBeforeTimeoutSeconds ? Math.ceil(remaining) : null);
       } else {
         setInactivityWarningSeconds(null);
       }
@@ -474,8 +477,11 @@ export function useConversation(opts: UseConversationOptions): ConversationApi {
   const sendTurn = useCallback(
     (phase: TurnPhase, holderRole: PeerRole) => {
       localTurnRef.current = phase;
-      setTurn((current) => phase === "NONE" && current.holderRole !== holderRole &&
-        current.phase === "USER_SPEAKING" ? current : { holderRole, phase });
+      setTurn((current) =>
+        phase === "NONE" && current.holderRole !== holderRole && current.phase === "USER_SPEAKING"
+          ? current
+          : { holderRole, phase },
+      );
       channelRef.current?.send({ type: "turn", phase, holderRole, at: Date.now() });
       notifyActivity();
     },
@@ -490,8 +496,11 @@ export function useConversation(opts: UseConversationOptions): ConversationApi {
       if (phase === "USER_SPEAKING" || phase === "PROCESSING" || phase === "PLAYING") {
         channelRef.current?.send({ type: "turn", phase, holderRole: opts.role, at: Date.now() });
       }
-      setTurn((t) => t.holderRole !== opts.role && t.phase !== "NONE" &&
-        Date.now() - peerTurnAtRef.current > 15_000 ? { holderRole: opts.role, phase: "NONE" } : t);
+      setTurn((t) =>
+        t.holderRole !== opts.role && t.phase !== "NONE" && Date.now() - peerTurnAtRef.current > 15_000
+          ? { holderRole: opts.role, phase: "NONE" }
+          : t,
+      );
     }, 5000);
     return () => clearInterval(id);
   }, [state, opts.role]);
@@ -519,17 +528,31 @@ export function useConversation(opts: UseConversationOptions): ConversationApi {
         };
       });
       setTurnReady(true);
-      // Ordem de envio = ordem de entrega: a marca só avança por falas
-      // resolvidas; uma fala ainda traduzindo segura as seguintes.
-      const mark = contiguousWatermark(lastSeqRef.current, r.utterances);
-      for (const u of r.utterances) {
-        if (u.seq > mark) break;
-        if (u.status === "SENT") continue;
-        if (seenUtterancesRef.current.has(u.utteranceId)) continue;
-        seenUtterancesRef.current.add(u.utteranceId);
-        onUtteranceRef.current?.(u);
+      // Entrega toda fala resolvida sem travar por eventuais saltos de seq.
+      const nowMs = Date.now();
+      let hasFreshPending = false;
+      let highestDeliveredSeq = lastSeqRef.current;
+      const ordered = [...r.utterances].sort((a, b) => a.seq - b.seq);
+      for (const u of ordered) {
+        if (u.status === "SENT") {
+          const age = nowMs - new Date(u.confirmedAt).getTime();
+          if (age < 30_000) {
+            hasFreshPending = true;
+            break;
+          }
+          continue;
+        }
+        if (!seenUtterancesRef.current.has(u.utteranceId)) {
+          seenUtterancesRef.current.add(u.utteranceId);
+          onUtteranceRef.current?.(u);
+        }
+        if (!hasFreshPending && u.seq > highestDeliveredSeq) {
+          highestDeliveredSeq = u.seq;
+        }
       }
-      lastSeqRef.current = mark;
+      if (!hasFreshPending && highestDeliveredSeq > lastSeqRef.current) {
+        lastSeqRef.current = highestDeliveredSeq;
+      }
     } catch {
       setTurnReady(false);
       playbackQueueRef.current.unshift(...playbackStarted);
@@ -557,10 +580,17 @@ export function useConversation(opts: UseConversationOptions): ConversationApi {
   const sendUtterance = useCallback(
     async (msg: { utteranceId: string; audioMs: number; fromLanguage: string; toLanguage: string }) => {
       const r = await sendUtteranceFn({ data: { ...signalPayload(), ...msg } });
-      setLatest((previous) => previous && previous.seq > r.seq ? previous : {
-        seq: r.seq, mine: true, status: r.status,
-        confirmedAt: new Date().toISOString(), playbackCompletedAt: null,
-      });
+      setLatest((previous) =>
+        previous && previous.seq > r.seq
+          ? previous
+          : {
+              seq: r.seq,
+              mine: true,
+              status: r.status,
+              confirmedAt: new Date().toISOString(),
+              playbackCompletedAt: null,
+            },
+      );
       // A minha própria fala é acompanhada localmente: não a reapresento.
       seenUtterancesRef.current.add(r.utteranceId);
       notifyActivity();
@@ -570,11 +600,9 @@ export function useConversation(opts: UseConversationOptions): ConversationApi {
   );
 
   const completeUtterance = useCallback(
-    async (
-      msg: { utteranceId: string } & ({ ok: true; original: string; translated: string } | { ok: false }),
-    ) => {
+    async (msg: { utteranceId: string } & ({ ok: true; original: string; translated: string } | { ok: false })) => {
       const r = await completeUtteranceFn({ data: { ...signalPayload(), ...msg } });
-      setLatest((previous) => previous?.seq === r.seq ? { ...previous, status: r.status } : previous);
+      setLatest((previous) => (previous?.seq === r.seq ? { ...previous, status: r.status } : previous));
       channelRef.current?.send({ type: "utterance", utteranceId: r.utteranceId, seq: r.seq });
       return r;
     },
