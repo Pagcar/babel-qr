@@ -48,9 +48,7 @@ type Msg = {
   clip?: RecordedClip | undefined;
 };
 
-type Draft =
-  | { state: "RECORDING"; startedAt: number }
-  | { state: "RECORDED"; id: string; clip: RecordedClip };
+type Draft = { state: "RECORDING"; startedAt: number } | { state: "RECORDED"; id: string; clip: RecordedClip };
 
 function peerNameOf(
   s: ConversationStrings,
@@ -292,7 +290,19 @@ export function TranslationSession({
     } finally {
       setMediaStarting(false);
     }
-  }, [mediaStarting, create, token, demoTokenFn, merchantSlug, targetLanguage, sourceLanguage, demoCode, demoToken, role, S]);
+  }, [
+    mediaStarting,
+    create,
+    token,
+    demoTokenFn,
+    merchantSlug,
+    targetLanguage,
+    sourceLanguage,
+    demoCode,
+    demoToken,
+    role,
+    S,
+  ]);
 
   // ---------- Orquestração da máquina de estados ----------
 
@@ -577,18 +587,104 @@ export function TranslationSession({
   const dst = getLanguage(targetLanguage);
   const state = conv.state;
   const terminal = TERMINAL_STATES.includes(state);
-  const peerRecording =
-    state === "ACTIVE" && conv.turn.phase === "USER_SPEAKING" && conv.turn.holderRole !== role;
-  const peerBusy = conv.turn.holderRole !== role &&
+  const mine = msgs.filter((m) => m.mine);
+  const received = msgs.filter((m) => !m.mine);
+  const isPt = sourceLanguage.toLowerCase().startsWith("pt");
+  const [lockTimedOut, setLockTimedOut] = useState(false);
+  const [playbackDismissedId, setPlaybackDismissedId] = useState<string | null>(null);
+  const latestReceived = received[received.length - 1] ?? null;
+  const latestReceivedDismissed = Boolean(latestReceived && playbackDismissedId === latestReceived.id);
+  const activeTurnBlock =
+    lockTimedOut || (conv.turnBlock === "playback" && latestReceivedDismissed) ? null : conv.turnBlock;
+
+  useEffect(() => {
+    setLockTimedOut(false);
+    if (conv.turnBlock !== "reply" && conv.turnBlock !== "playback") return;
+    const timer = setTimeout(() => setLockTimedOut(true), 20_000);
+    return () => clearTimeout(timer);
+  }, [conv.turnBlock, msgs.length]);
+
+  async function onReplayReceived(item: Msg) {
+    const engine = engineRef.current;
+    if (!engine || !item.translated || playingId) return;
+    setSoundBlocked(false);
+    await engine.unlockAudio().catch(() => {});
+    setPlayingId(item.id);
+    patch(item.id, { state: "PLAYING" });
+    convRef.current?.sendTurn("PLAYING", role);
+    convRef.current?.markPlaybackStarted(item.id);
+    const r = await engine.play(item.toLanguage, item.translated).catch(() => "failed" as const);
+    setPlayingId(null);
+    convRef.current?.sendTurn("NONE", role);
+    if (r === "played") {
+      patch(item.id, { state: "PLAYED" });
+      convRef.current?.markPlaybackCompleted(item.id);
+      queueRef.current?.finished(item.id);
+    } else {
+      patch(item.id, { state: "PLAYBACK_FAILED" });
+      setSoundBlocked(true);
+    }
+  }
+
+  function onSkipBlockedPlayback() {
+    const pending = received.filter((m) => m.state === "QUEUED" || m.state === "PLAYBACK_FAILED");
+    for (const m of pending) {
+      patch(m.id, { state: "PLAYED" });
+      convRef.current?.markPlaybackCompleted(m.id);
+      queueRef.current?.finished(m.id);
+    }
+    if (latestReceived) setPlaybackDismissedId(latestReceived.id);
+    setSoundBlocked(false);
+  }
+
+  const peerRecording = state === "ACTIVE" && conv.turn.phase === "USER_SPEAKING" && conv.turn.holderRole !== role;
+  const peerPlaying = state === "ACTIVE" && conv.turn.phase === "PLAYING" && conv.turn.holderRole !== role;
+  const peerProcessing =
+    state === "ACTIVE" &&
+    (conv.turn.phase === "PROCESSING" || conv.turn.phase === "TRANSLATING") &&
+    conv.turn.holderRole !== role;
+  const peerBusy =
+    conv.turn.holderRole !== role &&
     ["USER_SPEAKING", "PROCESSING", "TRANSLATING", "PLAYING"].includes(conv.turn.phase);
   const sending = msgs.some((m) => m.mine && (m.state === "SENDING" || m.state === "PROCESSING"));
-  const queued = msgs.some((m) => !m.mine && ["QUEUED", "PLAYING", "PLAYBACK_FAILED"].includes(m.state));
-  const waitingText = conv.connection !== "online" || !conv.turnReady ? S.reconnecting
-    : playingId || queued || conv.turnBlock === "playback" ? S.voice.waitPlayback
-    : peerRecording ? S.waitPeer(peerName)
-    : sending || conv.turnBlock === "processing" ? S.translating
-    : conv.turnBlock === "reply" ? S.voice.waitReply
-    : peerBusy ? S.waitPeer(peerName) : null;
+  const queued =
+    !latestReceivedDismissed && msgs.some((m) => !m.mine && ["QUEUED", "PLAYING", "PLAYBACK_FAILED"].includes(m.state));
+  const pendingReceived = received.find((m) => m.state === "QUEUED" || m.state === "PLAYBACK_FAILED") ?? null;
+
+  const waitingText =
+    conv.connection !== "online" || !conv.turnReady
+      ? S.reconnecting
+      : playingId
+        ? isPt
+          ? "Ouvindo a tradução..."
+          : "Listening to translation..."
+        : queued || activeTurnBlock === "playback"
+          ? isPt
+            ? "Nova tradução recebida — toque em Ouvir para escutar"
+            : "New translation received — tap Listen to play"
+          : peerRecording
+            ? isPt
+              ? "A outra pessoa está falando agora..."
+              : "The other person is speaking now..."
+            : peerProcessing
+              ? isPt
+                ? "A outra pessoa enviou — a tradução já está chegando..."
+                : "Message sent — translation is arriving..."
+              : sending || activeTurnBlock === "processing"
+                ? isPt
+                  ? "Traduzindo sua fala..."
+                  : "Translating your message..."
+                : peerPlaying
+                  ? isPt
+                    ? "A outra pessoa está ouvindo agora..."
+                    : "The other person is listening now..."
+                  : activeTurnBlock === "reply"
+                    ? isPt
+                      ? "Enviado! Aguardando a outra pessoa ouvir e responder..."
+                      : "Sent! Waiting for the other person to listen and reply..."
+                    : peerBusy
+                      ? S.waitPeer(peerName)
+                      : null;
   const canRecord = state === "ACTIVE" && waitingText === null;
 
   // Resolve a simultaneous tap without sending or charging the losing draft.
@@ -597,11 +693,8 @@ export function TranslationSession({
       onCancelRecording();
     }
   }, [peerRecording, role]);
-  const received = msgs.filter((m) => !m.mine);
-  const mine = msgs.filter((m) => m.mine);
   const recSeconds = draft?.state === "RECORDING" ? Math.floor((Date.now() - draft.startedAt) / 1000) : 0;
   void recTick;
-
   function endedText(): string {
     switch (conv.endReason) {
       case "ended_by_caller":
@@ -649,15 +742,30 @@ export function TranslationSession({
             {confirmEnd ? (
               <span className="inline-flex items-center gap-2 text-sm">
                 <span className="text-muted-foreground">{S.confirmEnd}</span>
-                <button type="button" onClick={() => setConfirmEnd(false)} className="font-semibold text-primary underline">
+                <button
+                  type="button"
+                  onClick={() => setConfirmEnd(false)}
+                  className="font-semibold text-primary underline"
+                >
                   {S.keepTalking}
                 </button>
-                <button type="button" onClick={() => { setConfirmEnd(false); void onEnd(); }} className="font-semibold text-destructive underline">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmEnd(false);
+                    void onEnd();
+                  }}
+                  className="font-semibold text-destructive underline"
+                >
                   {S.endConversation}
                 </button>
               </span>
             ) : (
-              <button type="button" onClick={() => setConfirmEnd(true)} className="text-xs text-muted-foreground underline">
+              <button
+                type="button"
+                onClick={() => setConfirmEnd(true)}
+                className="text-xs text-muted-foreground underline"
+              >
                 {S.leave}
               </button>
             )}
@@ -703,11 +811,7 @@ export function TranslationSession({
 
             {/* O botão só existe quando o servidor confirma contraponta elegível. */}
             {conv.point.canStartCall ? (
-              <button
-                type="button"
-                onClick={() => void onStartCall()}
-                className="btn-base btn-primary w-full text-lg"
-              >
+              <button type="button" onClick={() => void onStartCall()} className="btn-base btn-primary w-full text-lg">
                 📞 {S.startCall}
               </button>
             ) : (
@@ -755,15 +859,15 @@ export function TranslationSession({
 
         {/* Chamada recebida: só o destinatário eleito pelo servidor vê isto. */}
         {(state === "RINGING" || state === "ACKNOWLEDGED") && conv.isCallee ? (
-          <div className="mt-5 grid gap-3 rounded-2xl border border-primary bg-primary/10 p-5" role="alertdialog" aria-label={S.incomingCall(peerName)}>
+          <div
+            className="mt-5 grid gap-3 rounded-2xl border border-primary bg-primary/10 p-5"
+            role="alertdialog"
+            aria-label={S.incomingCall(peerName)}
+          >
             <p className="text-center text-2xl font-black">📞 {S.incomingCall(peerName)}</p>
             <p className="text-center text-sm text-muted-foreground">{S.callDelivered}</p>
             <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => void onAccept()}
-                className="btn-base btn-primary w-full text-lg"
-              >
+              <button type="button" onClick={() => void onAccept()} className="btn-base btn-primary w-full text-lg">
                 ✓ {S.accept}
               </button>
               <button type="button" onClick={() => void conv.reject()} className="btn-base btn-danger w-full text-lg">
@@ -795,11 +899,21 @@ export function TranslationSession({
               </button>
             ) : draft?.state === "RECORDING" ? (
               <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-full bg-secondary p-2">
-                <button type="button" onClick={onCancelRecording} aria-label={S.voice.discard} className="grid h-14 w-14 place-items-center rounded-full bg-destructive/10 text-2xl text-destructive">
+                <button
+                  type="button"
+                  onClick={onCancelRecording}
+                  aria-label={S.voice.discard}
+                  className="grid h-14 w-14 place-items-center rounded-full bg-destructive/10 text-2xl text-destructive"
+                >
                   🗑
                 </button>
                 <p className="min-w-0 truncate text-center text-lg font-bold tabular-nums">🔴 {fmt(recSeconds)}</p>
-                <button type="button" onClick={onStopAndSend} aria-label={S.voice.send} className="grid h-14 w-14 place-items-center rounded-full bg-[#25D366] text-2xl text-white">
+                <button
+                  type="button"
+                  onClick={onStopAndSend}
+                  aria-label={S.voice.send}
+                  className="grid h-14 w-14 place-items-center rounded-full bg-[#25D366] text-2xl text-white"
+                >
                   ➤
                 </button>
               </div>
@@ -809,7 +923,12 @@ export function TranslationSession({
                   {S.voice.recorded} — {fmt(Math.round(draft.clip.durationMs / 1000))}
                 </p>
                 <div className="grid grid-cols-2 gap-2">
-                  <button type="button" onClick={onListen} disabled={Boolean(playingId)} className="btn-base btn-secondary">
+                  <button
+                    type="button"
+                    onClick={onListen}
+                    disabled={Boolean(playingId)}
+                    className="btn-base btn-secondary"
+                  >
                     ▶ {S.voice.listen}
                   </button>
                   <button type="button" onClick={onDiscard} className="btn-base btn-secondary">
@@ -866,9 +985,18 @@ export function TranslationSession({
                                   : S.voice.translationFailed}
                       </span>
                     </div>
-                    {m.translated ? <p className="mt-1 text-muted-foreground">{m.original} → {m.translated}</p> : null}
+                    {m.translated ? (
+                      <p className="mt-1 text-muted-foreground">
+                        {m.original} → {m.translated}
+                      </p>
+                    ) : null}
                     {m.state === "SEND_FAILED" && m.clip ? (
-                      <button type="button" disabled={!canRecord} className="btn-base btn-secondary mt-2 w-full" onClick={() => void deliver(m.id, m.clip!)}>
+                      <button
+                        type="button"
+                        disabled={!canRecord}
+                        className="btn-base btn-secondary mt-2 w-full"
+                        onClick={() => void deliver(m.id, m.clip!)}
+                      >
                         {S.retry}
                       </button>
                     ) : null}
@@ -934,7 +1062,6 @@ export function TranslationSession({
                 </button>
               </div>
             ) : null}
-
           </div>
         ) : null}
 
@@ -962,11 +1089,7 @@ export function TranslationSession({
             <p className="rounded-2xl bg-secondary p-4 text-center text-lg font-semibold" role="status">
               {state === "REJECTED" ? "🚫" : state === "TIMEOUT" ? "⏰" : "👋"} {endedText()}
             </p>
-            {finalSeconds !== null ? (
-              <p className="text-center text-muted-foreground">
-                {fmt(finalSeconds)}
-              </p>
-            ) : null}
+            {finalSeconds !== null ? <p className="text-center text-muted-foreground">{fmt(finalSeconds)}</p> : null}
             <button
               type="button"
               onClick={() => {
@@ -980,11 +1103,10 @@ export function TranslationSession({
         ) : null}
 
         <p className="mt-4 text-sm text-muted-foreground">
-          Cada pessoa usa o próprio aparelho. Para melhor qualidade, use fone de ouvido: dois
-          aparelhos próximos em alto-falante podem causar realimentação acústica.
+          Cada pessoa usa o próprio aparelho. Para melhor qualidade, use fone de ouvido: dois aparelhos próximos em
+          alto-falante podem causar realimentação acústica.
         </p>
       </div>
-
     </section>
   );
 }
