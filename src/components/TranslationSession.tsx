@@ -894,20 +894,26 @@ export function TranslationSession({
             </div>
 
             {/* Alerta imediato quando o navegador bloqueia o som automático */}
-            {soundBlocked || (!playingId && pendingReceived) ? (
+            {soundBlocked || (!playingId && (pendingReceived || activeTurnBlock === "playback")) ? (
               <div className="grid gap-2 rounded-2xl border border-primary bg-primary/10 p-3">
                 <button
                   type="button"
                   onClick={() => {
                     if (pendingReceived && !soundBlocked) {
                       void onReplayReceived(pendingReceived);
+                    } else if (!engineRef.current) {
+                      setSoundBlocked(false);
+                      if (!pendingReceived) void conv.resync();
                     } else {
-                      void engineRef.current?.unlockAudio().then(() => {
+                      void engineRef.current.unlockAudio().then(() => {
                         setSoundBlocked(false);
                         if (queueRef.current?.pending.length) {
                           queueRef.current.resume();
                         } else if (pendingReceived) {
                           void onReplayReceived(pendingReceived);
+                        }
+                        if (!pendingReceived) {
+                          void conv.resync();
                         }
                       });
                     }
@@ -990,21 +996,27 @@ export function TranslationSession({
                 </button>
               </div>
             ) : (
-              <div className="grid justify-items-center gap-1.5">
+              <div className="grid gap-2">
                 <button
                   type="button"
                   onClick={onRecord}
                   disabled={!canRecord}
                   aria-label={S.voice.record}
-                  className="grid h-20 w-20 place-items-center rounded-full bg-[#25D366] text-4xl text-white shadow-lg transition-transform active:scale-95 disabled:opacity-40"
+                  className="flex w-full items-center justify-center gap-3 rounded-2xl bg-[#25D366] px-6 py-5 text-lg font-extrabold text-white shadow-lg transition-transform active:scale-[0.98] disabled:bg-secondary disabled:text-muted-foreground disabled:shadow-none"
                 >
-                  🎙
-                </button>
-                {canRecord ? (
-                  <span className="text-center text-sm font-semibold text-muted-foreground">
-                    {isPt ? "Toque para gravar" : S.voice.record}
+                  <span className="text-2xl" aria-hidden>
+                    🎙️
                   </span>
-                ) : null}
+                  <span>
+                    {canRecord
+                      ? isPt
+                        ? "TOQUE AQUI PARA FALAR"
+                        : "TAP HERE TO SPEAK"
+                      : isPt
+                        ? "AGUARDE SUA VEZ..."
+                        : "WAIT FOR YOUR TURN..."}
+                  </span>
+                </button>
               </div>
             )}
 
@@ -1066,31 +1078,31 @@ export function TranslationSession({
                               ? "✓"
                               : ""}
                         </span>
-                        {m.translated ? (
-                          <button
-                            type="button"
-                            disabled={Boolean(playingId)}
-                            onClick={() => void onReplayReceived(m)}
-                            className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground disabled:opacity-50"
-                          >
-                            {playingId === m.id
-                              ? isPt
-                                ? "🔊 Ouvindo..."
-                                : "🔊 Playing..."
-                              : m.state === "PLAYED"
-                                ? isPt
-                                  ? "↻ Ouvir de novo"
-                                  : "↻ Replay"
-                                : isPt
-                                  ? "▶ Ouvir"
-                                  : "▶ Listen"}
-                          </button>
-                        ) : null}
                       </div>
                       {m.translated ? (
                         <p className="mt-1.5 text-base font-semibold text-foreground">{m.translated}</p>
                       ) : null}
                       {m.original ? <p className="mt-0.5 text-xs text-muted-foreground">{m.original}</p> : null}
+                      {m.translated ? (
+                        <button
+                          type="button"
+                          disabled={Boolean(playingId)}
+                          onClick={() => void onReplayReceived(m)}
+                          className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-extrabold text-primary-foreground shadow transition-transform active:scale-[0.98] disabled:opacity-50"
+                        >
+                          {playingId === m.id
+                            ? isPt
+                              ? "🔊 OUVINDO TRADUÇÃO..."
+                              : "🔊 PLAYING..."
+                            : m.state === "PLAYED"
+                              ? isPt
+                                ? "↻ OUVIR TRADUÇÃO NOVAMENTE"
+                                : "↻ REPLAY TRANSLATION"
+                              : isPt
+                                ? "🔊 OUVIR TRADUÇÃO AGORA"
+                                : "🔊 LISTEN NOW"}
+                        </button>
+                      ) : null}
                     </li>
                   ),
                 )}
