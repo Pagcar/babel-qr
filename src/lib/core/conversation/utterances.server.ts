@@ -81,11 +81,7 @@ function mapRow(row: any): UtteranceRow {
   };
 }
 
-async function findByUtteranceId(
-  db: AnyClient,
-  roomKey: string,
-  utteranceId: string,
-): Promise<UtteranceRow | null> {
+async function findByUtteranceId(db: AnyClient, roomKey: string, utteranceId: string): Promise<UtteranceRow | null> {
   const { data } = await db
     .from("conversation_utterances")
     .select(COLUMNS)
@@ -135,7 +131,11 @@ export async function recordUtterance(db: AnyClient, input: UtteranceInput): Pro
   // (room_key, utterance_id) resolvem; em conflito relemos o vencedor.
   for (let attempt = 0; attempt < 4; attempt++) {
     const latest = await latestUtterance(db, input.roomKey);
-    if (utteranceTurnBlock(latest ? { ...latest, mine: latest.senderIdentity === input.senderIdentity } : null)) {
+    const block = utteranceTurnBlock(
+      latest ? { ...latest, mine: latest.senderIdentity === input.senderIdentity } : null,
+    );
+    const ageMs = latest ? Date.now() - new Date(latest.confirmedAt).getTime() : Infinity;
+    if (block === "processing" || ((block === "reply" || block === "playback") && ageMs < 20_000)) {
       throw new Error("conversation_turn_wait");
     }
     const seq = (latest?.seq ?? 0) + 1;
