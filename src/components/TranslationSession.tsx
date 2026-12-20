@@ -156,6 +156,7 @@ export function TranslationSession({
     stopVoiceGuide();
     setPlayingId(item.id);
     patch(item.id, { state: "PLAYING" });
+    convRef.current?.notifyActivity();
     convRef.current?.sendTurn("PLAYING", role);
     convRef.current?.markPlaybackStarted(item.id);
     const r = await engine.play(item.toLanguage, item.translated).catch(() => "failed" as const);
@@ -212,6 +213,8 @@ export function TranslationSession({
 
   const peerName = peerNameOf(S, conv);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [endBlockedNotice, setEndBlockedNotice] = useState<string | null>(null);
+  const inactivitySpokenRef = useRef(false);
 
   // ---------- Mídia (mic + interpretador) ----------
 
@@ -345,16 +348,10 @@ export function TranslationSession({
     void stopMediaRef.current();
   }, [conv.state]);
 
-  // Saída abrupta: encerra do nosso lado (o servidor aplica timeout do outro).
-  useEffect(() => {
-    const onHide = () => {
-      if (sessionIdRef.current && !TERMINAL_STATES.includes(convRef.current?.state ?? "IDLE")) {
-        void convRef.current?.end().catch(() => undefined);
-      }
-    };
-    window.addEventListener("pagehide", onHide);
-    return () => window.removeEventListener("pagehide", onHide);
-  }, []);
+  // Não encerrar a conversa em `pagehide` (no celular, bloquear a tela por 1s ou
+  // trocar de aba disparava `pagehide` e encerrava a chamada da outra ponta).
+  // O encerramento acontece apenas por confirmação explícita do usuário ou
+  // timeout de inatividade real do servidor (com aviso prévio em texto e voz).
 
   // Cronômetro + heartbeat (o backend também tem timeout próprio).
   useEffect(() => {
@@ -441,6 +438,7 @@ export function TranslationSession({
     holdRef.current.recording = true;
     refreshHold();
     setDraft({ state: "RECORDING", startedAt: Date.now() });
+    conv.notifyActivity();
     conv.sendTurn("USER_SPEAKING", role);
   }
 
@@ -489,6 +487,7 @@ export function TranslationSession({
   function onListen() {
     if (draft?.state !== "RECORDED" || queueRef.current?.current) return;
     stopVoiceGuide();
+    conv.notifyActivity();
     reviewRef.current?.pause();
     const url = URL.createObjectURL(draft.clip.wav);
     const el = new Audio(url);
@@ -526,6 +525,7 @@ export function TranslationSession({
   function sendClip(id: string, clip: RecordedClip) {
     if (sendingRef.current) return;
     sendingRef.current = true;
+    conv.notifyActivity();
     conv.sendTurn("PROCESSING", role);
     setMsgs((prev) => [
       ...prev.slice(-40),
@@ -593,6 +593,12 @@ export function TranslationSession({
   }
 
   async function onEnd() {
+    if (isConversationBusy) {
+      setConfirmEnd(false);
+      setEndBlockedNotice(getVoiceGuideText("busy_cannot_end", sourceLanguage));
+      speakVoiceGuide("busy_cannot_end", sourceLanguage, voiceGuideEnabled, true);
+      return;
+    }
     try {
       await conv.end();
     } catch {
@@ -627,6 +633,7 @@ export function TranslationSession({
     const engine = engineRef.current;
     if (!engine || !item.translated || playingId) return;
     stopVoiceGuide();
+    convRef.current?.notifyActivity();
     setSoundBlocked(false);
     await engine.unlockAudio().catch(() => {});
     setPlayingId(item.id);
@@ -706,6 +713,34 @@ export function TranslationSession({
                       ? S.waitPeer(peerName)
                       : null;
   const canRecord = state === "ACTIVE" && waitingText === null;
+  const isConversationBusy = Boolean(
+    draft?.state === "RECORDING" ||
+      sending ||
+      playingId ||
+      peerRecording ||
+      peerProcessing ||
+      peerPlaying ||
+      activeTurnBlock === "processing",
+  );
+
+  useEffect(() => {
+    if (!isConversationBusy && endBlockedNotice) {
+      setEndBlockedNotice(null);
+    }
+  }, [isConversationBusy, endBlockedNotice]);
+
+  // Aviso em voz + texto quando o servidor sinaliza inatividade próxima do encerramento.
+  useEffect(() => {
+    if (conv.inactivityWarningSeconds === null) {
+      inactivitySpokenRef.current = false;
+      return;
+    }
+    if (inactivitySpokenRef.current) return;
+    inactivitySpokenRef.current = true;
+    if (draft?.state !== "RECORDING" && !playingId) {
+      speakVoiceGuide("inactivity_warning", sourceLanguage, voiceGuideEnabled, true);
+    }
+  }, [conv.inactivityWarningSeconds, draft?.state, playingId, sourceLanguage, voiceGuideEnabled]);
 
   // Resolve a simultaneous tap without sending or charging the losing draft.
   useEffect(() => {
@@ -857,40 +892,6 @@ export function TranslationSession({
             ) : null}
           </div>
         </div>
-        {state === "ACTIVE" || state === "ACCEPTED" ? (
-          <div className="mt-1 text-right">
-            {confirmEnd ? (
-              <span className="inline-flex items-center gap-2 text-sm">
-                <span className="text-muted-foreground">{S.confirmEnd}</span>
-                <button
-                  type="button"
-                  onClick={() => setConfirmEnd(false)}
-                  className="font-semibold text-primary underline"
-                >
-                  {S.keepTalking}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirmEnd(false);
-                    void onEnd();
-                  }}
-                  className="font-semibold text-destructive underline"
-                >
-                  {S.endConversation}
-                </button>
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmEnd(true)}
-                className="text-xs text-muted-foreground underline"
-              >
-                {S.leave}
-              </button>
-            )}
-          </div>
-        ) : null}
         {conv.attendantName && conv.youAre === "tourist" ? (
           <p className="text-sm text-muted-foreground">🎧 {S.attendantServing(conv.attendantName)}</p>
         ) : null}
@@ -1307,6 +1308,64 @@ export function TranslationSession({
           Cada pessoa usa o próprio aparelho. Para melhor qualidade, use fone de ouvido: dois aparelhos próximos em
           alto-falante podem causar realimentação acústica.
         </p>
+
+        {/* Encerrar conversa: posicionado no rodapé, discreto em vermelho e protegido contra cliques acidentais ou tradução em andamento */}
+        {state === "ACTIVE" || state === "ACCEPTED" ? (
+          <div className="mt-6 border-t border-border/60 pt-4">
+            {endBlockedNotice ? (
+              <p className="mb-2 text-center text-xs font-medium text-warning" role="status">
+                ⏳ {endBlockedNotice}
+              </p>
+            ) : null}
+            {confirmEnd ? (
+              <div className="grid gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-center">
+                <p className="text-xs font-semibold text-foreground">{S.confirmEnd}</p>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmEnd(false)}
+                    className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground"
+                  >
+                    {S.keepTalking}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isConversationBusy}
+                    onClick={() => {
+                      setConfirmEnd(false);
+                      void onEnd();
+                    }}
+                    className="rounded-lg border border-destructive/40 bg-destructive px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                  >
+                    {S.endConversation}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isConversationBusy) {
+                      setEndBlockedNotice(getVoiceGuideText("busy_cannot_end", sourceLanguage));
+                      speakVoiceGuide("busy_cannot_end", sourceLanguage, voiceGuideEnabled, true);
+                      return;
+                    }
+                    setConfirmEnd(true);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    isConversationBusy
+                      ? "cursor-not-allowed border-border bg-secondary text-muted-foreground opacity-60"
+                      : "border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/20"
+                  }`}
+                >
+                  <span aria-hidden>⏹</span>
+                  <span>{S.leave}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        ) : null}
       </div>
     </section>
   );
