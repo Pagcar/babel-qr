@@ -13,11 +13,11 @@ export interface DemoLimits {
 
 export const DEMO_DEFAULTS: DemoLimits = {
   enabled: true,
-  maxSessionMinutes: 3,
-  maxSessionsPerDevice: 2,
-  maxSessionsPerIp: 4,
-  maxMinutesPerDay: 15,
-  maxConcurrentSessions: 4,
+  maxSessionMinutes: 2,
+  maxSessionsPerDevice: 4,
+  maxSessionsPerIp: 12,
+  maxMinutesPerDay: 30,
+  maxConcurrentSessions: 10,
 };
 
 /** Limites da demonstração — configuráveis pelo admin, nunca hardcoded no frontend. */
