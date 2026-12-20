@@ -138,8 +138,7 @@ export async function assertDemoTranslationAccess(
   db: AnyClient,
   input: { sessionId: string; demoCode: string; demoToken: string; clientHash: string },
 ) {
-  const { assertDemoAllowed } = await import("../demo.server");
-  const { session, resolved } = await assertDemoSessionOwnership(db, input);
+  const { session } = await assertDemoSessionOwnership(db, input);
 
   const flags = await getFeatureFlags(db);
   if (!flags.TRANSLATION_ENABLED || !flags.DEMO_ENABLED) {
@@ -151,13 +150,8 @@ export async function assertDemoTranslationAccess(
     deny("rate_limited", { sessionId: input.sessionId, demo: true });
   }
 
-  // Orçamento da demonstração (mesma autoridade usada na criação da sessão).
-  try {
-    await assertDemoAllowed(db, { clientHash: input.clientHash, room: resolved.room });
-  } catch {
-    deny("credits", { sessionId: input.sessionId, demo: true });
-  }
-
+  // O orçamento/limite da demonstração já é validado na criação da sessão (createSession).
+  // Uma sessão demo ativa e válida não deve ser bloqueada ao emitir o token de voz durante seus 2 minutos.
   return { session, merchantId: null as string | null };
 }
 
