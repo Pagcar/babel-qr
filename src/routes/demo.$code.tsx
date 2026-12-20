@@ -78,7 +78,7 @@ function DemoRoomPage() {
               {room.role === "host" ? "Atendimento (demonstração)" : "Fale no seu idioma"}
             </h1>
             <p className="mt-2 text-muted-foreground">
-              Você fala <strong>{getLanguage(room.sourceLanguage).label}</strong> e ouve{" "}
+              Você fala em <strong>{getLanguage(room.sourceLanguage).label}</strong> e a tradução para a outra pessoa sai em{" "}
               <strong>{getLanguage(room.targetLanguage).label}</strong>. Sessão de demonstração de até{" "}
               {room.maxSessionMinutes} minutos.
             </p>
