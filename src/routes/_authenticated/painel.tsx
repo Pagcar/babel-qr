@@ -360,12 +360,18 @@ function PainelPage() {
 
               <button
                 type="button"
-                onClick={() => availability.mutate(!merchant.is_available)}
-                className={`btn-base mt-4 w-full ${merchant.is_available ? "btn-primary" : "btn-secondary"}`}
+                disabled={(!merchant.is_available && (billing?.remainingMinutes ?? 0) <= 0) || availability.isPending}
+                onClick={() => {
+                  if (!merchant.is_available && (billing?.remainingMinutes ?? 0) <= 0) return;
+                  availability.mutate(!merchant.is_available);
+                }}
+                className={`btn-base mt-4 w-full disabled:cursor-not-allowed disabled:opacity-50 ${merchant.is_available ? "btn-primary" : "btn-secondary"}`}
               >
                 {merchant.is_available
                   ? "🟢 ESTOU DISPONÍVEL"
-                  : "⚪ INDISPONÍVEL — ATIVAR ATENDIMENTO"}
+                  : (billing?.remainingMinutes ?? 0) <= 0
+                    ? "⚪ SEM MINUTOS — RECARREGUE PARA ATIVAR"
+                    : "⚪ INDISPONÍVEL — ATIVAR ATENDIMENTO"}
               </button>
 
               <div className="mt-4 grid gap-2">
