@@ -103,13 +103,15 @@ export const createSession = createServerFn({ method: "POST" })
       if (!resolved) {
         throw new Error("Demonstração expirada. Gere um novo QR Code de demonstração.");
       }
+      // Hash estável da posse da sala demo (não quebra se o aparelho alternar entre IPv4/IPv6 na Cloudflare).
+      const demoClientHash = await hashClient(`demo:${resolved.room.code}:${data.demoToken}`);
       const demoLimits = await assertDemoAllowed(supabaseAdmin, {
-        clientHash: await hashClient(`${ip}:demo:${data.demoToken}`),
+        clientHash: demoClientHash,
         room: resolved.room,
       });
       // A demonstração é autorizada pelo token do papel, não pela conta que
       // eventualmente esteja autenticada no aparelho.
-      sessionClientHash = await hashClient(`${ip}:demo:${data.demoToken}`);
+      sessionClientHash = demoClientHash;
       sessionUserId = null;
       sessionLimitMinutes = Math.min(sessionLimitMinutes, demoLimits.maxSessionMinutes);
       await supabaseAdmin
@@ -187,7 +189,7 @@ export async function resolveOwnedSession(db: any, sessionId: string, demo: Demo
       sessionId,
       demoCode: demo.demoCode,
       demoToken: demo.demoToken,
-      clientHash: await hashClient(`${ip}:demo:${demo.demoToken}`),
+      clientHash: await hashClient(`demo:${demo.demoCode}:${demo.demoToken}`),
     });
     return owned.session;
   }

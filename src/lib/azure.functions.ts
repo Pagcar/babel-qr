@@ -72,11 +72,12 @@ export const getDemoAzureToken = createServerFn({ method: "POST" })
     return { sessionId, demoCode, demoToken };
   })
   .handler(async ({ data }) => {
-    const { hashClient, readRequestIp } = await import("./sessions.server");
+    const { hashClient } = await import("./sessions.server");
     const { assertDemoTranslationAccess } = await import("./core/authorization.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const clientHash = await hashClient(`${readRequestIp()}:demo:${data.demoToken}`);
+    // Hash estável pelo par sala+token (mesma chave gravada em createSession — imune a troca IPv4/IPv6).
+    const clientHash = await hashClient(`demo:${data.demoCode}:${data.demoToken}`);
 
     try {
       await assertDemoTranslationAccess(supabaseAdmin, { ...data, clientHash });
