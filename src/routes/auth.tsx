@@ -85,16 +85,8 @@ function AuthPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function startIdGuardianLogin(e?: React.FormEvent) {
-    e?.preventDefault();
-    setLoading(true);
-    setMessage(null);
-    const params = new URLSearchParams();
-    params.set("next", next || "/app");
-    const clean = email.trim().toLowerCase();
-    if (clean) params.set("login_hint", clean);
-    window.location.href = `/api/auth/id-guardian/login?${params.toString()}`;
-  }
+  const cleanEmail = email.trim().toLowerCase();
+  const forgotHref = `https://idguardian.pagcar.com.br/auth?mode=forgot${cleanEmail ? `&email=${encodeURIComponent(cleanEmail)}` : ""}`;
 
   return (
     <main className="surface-gradient flex min-h-screen items-center justify-center px-5 py-10">
@@ -126,9 +118,16 @@ function AuthPage() {
           </p>
         </div>
 
-        <form onSubmit={startIdGuardianLogin} className="mt-4 grid gap-3">
+        <form
+          action="/api/auth/id-guardian/login"
+          method="GET"
+          onSubmit={() => setLoading(true)}
+          className="mt-4 grid gap-3"
+        >
+          <input type="hidden" name="next" value={next || "/app"} />
           <input
             type="email"
+            name="login_hint"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder={tx("Seu e-mail (opcional)", "Your email (optional)")}
@@ -144,10 +143,7 @@ function AuthPage() {
         {message ? <p className="mt-4 text-sm font-medium text-destructive">{message}</p> : null}
 
         <div className="mt-5 flex flex-col gap-2 border-t border-border pt-4 text-center text-sm">
-          <a
-            href="https://idguardian.pagcar.com.br/auth"
-            className="font-semibold text-primary hover:underline"
-          >
+          <a href={forgotHref} className="font-semibold text-primary hover:underline">
             {tx("Esqueci minha senha (recuperar no ID Guardian)", "Forgot password (recover in ID Guardian)")}
           </a>
           <Link to="/demo" className="text-muted-foreground hover:text-foreground">
