@@ -10,5 +10,9 @@
   },
   "observability": {
     "enabled": true
+  },
+  "vars": {
+    "AZURE_SPEECH_REGION": "brazilsouth",
+    "AZURE_SPEECH_ENDPOINT": "https://brazilsouth.api.cognitive.microsoft.com/"
   }
 }
