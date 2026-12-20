@@ -9,7 +9,7 @@
  *  - POST /api/auth/id-guardian/logout   -> limpa cookie transitório de SSO
  */
 
-const DEFAULT_ISSUER = "https://id-guardian.abacatedossantos.workers.dev";
+const DEFAULT_ISSUER = "https://idguardian.pagcar.com.br";
 const DEFAULT_CLIENT_ID = "idg_app_bc37ce3161d6eca086e5f2e5594e7a2c";
 const SSO_COOKIE = "tt_idg_sso";
 

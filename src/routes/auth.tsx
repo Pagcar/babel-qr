@@ -2,7 +2,6 @@ import { useI18n } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -127,18 +126,6 @@ function AuthPage() {
     }
   }
 
-  async function google() {
-    const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin,
-    });
-    if (result.error) {
-      setMessage("Não foi possível entrar com o Google.");
-      return;
-    }
-    if (result.redirected) return;
-    void go();
-  }
-
   return (
     <main className="surface-gradient flex min-h-screen items-center justify-center px-5 py-10">
       <div className="card-soft w-full max-w-sm p-6">
@@ -150,36 +137,18 @@ function AuthPage() {
         <h1 className="mt-5 text-lg font-bold">{tx("Bem-vindo ao TouristTalk", "Welcome to TouristTalk")}</h1>
         <p className="text-sm text-muted-foreground">Welcome to TouristTalk · Bienvenido a TouristTalk</p>
         <p className="mt-3 text-sm font-semibold text-foreground">
-          {mode === "signin" ? tx("Entrar", "Sign in") : mode === "signup" ? tx("Criar minha conta", "Create my account") : tx("Recuperar acesso", "Recover access")}
+          {mode === "signin" ? tx("Entrar com e-mail e senha", "Sign in with email & password") : mode === "signup" ? tx("Criar conta com e-mail", "Create account with email") : tx("Recuperar acesso", "Recover access")}
         </p>
         {mode !== "forgot" ? (
           <div className="mt-3 rounded-lg border border-primary/30 bg-primary/10 p-3 text-sm">
-            <p className="font-semibold text-primary">{tx("🛡️ Cadastro grátis, sem cartão", "🛡️ Free sign-up, no card required")}</p>
+            <p className="font-semibold text-primary">{tx("Cadastro grátis, sem cartão", "Free sign-up, no card required")}</p>
             <p className="mt-1 text-muted-foreground">
               {tx("Cadastro grátis, sem cartão. O QR Code do seu comércio é liberado ao ativar um pacote de minutos (consulte a tabela oficial em Planos).", "Free sign-up, no card required. Your business QR Code is unlocked upon activating a minute pack (see official pricing in Plans).")}
             </p>
           </div>
         ) : null}
 
-
-        {mode !== "forgot" ? (
-          <>
-            {idgSsoEnabled ? (
-              <a
-                href={`/api/auth/id-guardian/login?next=${encodeURIComponent(next || "/app")}`}
-                className="btn-base btn-primary mt-4 flex w-full items-center justify-center gap-2 text-center"
-              >
-                {tx("🛡️ Continuar com ID Guardian", "🛡️ Continue with ID Guardian")}
-              </a>
-            ) : null}
-            <button type="button" onClick={google} className={`btn-base btn-secondary w-full ${idgSsoEnabled ? "mt-2.5" : "mt-4"}`}>
-              {tx("Continuar com Google", "Continue with Google")}
-            </button>
-            <p className="my-3 text-center text-sm text-muted-foreground">{tx("ou", "or")}</p>
-          </>
-        ) : null}
-
-        <form onSubmit={submit} className="grid gap-3">
+        <form onSubmit={submit} className="mt-4 grid gap-3">
           <input
             type="email"
             required
@@ -200,11 +169,25 @@ function AuthPage() {
             />
           ) : null}
           <button type="submit" disabled={loading} className="btn-base btn-primary w-full">
-            {mode === "signin" ? tx("ENTRAR", "SIGN IN") : mode === "signup" ? tx("CRIAR CONTA", "CREATE ACCOUNT") : tx("ENVIAR LINK", "SEND LINK")}
+            {mode === "signin" ? tx("ENTRAR COM E-MAIL", "SIGN IN WITH EMAIL") : mode === "signup" ? tx("CRIAR CONTA", "CREATE ACCOUNT") : tx("ENVIAR LINK", "SEND LINK")}
           </button>
         </form>
 
-        {message ? <p className="mt-4 text-sm text-muted-foreground">{message}</p> : null}
+        {message ? <p className="mt-4 text-sm font-medium text-destructive">{message}</p> : null}
+
+        {mode !== "forgot" && idgSsoEnabled ? (
+          <div className="mt-5 border-t border-border pt-4">
+            <p className="mb-2 text-center text-xs text-muted-foreground">
+              {tx("Já possui conta verificada no ID Guardian?", "Already have a verified ID Guardian account?")}
+            </p>
+            <a
+              href={`/api/auth/id-guardian/login?next=${encodeURIComponent(next || "/app")}`}
+              className="btn-base btn-secondary flex w-full items-center justify-center gap-2 text-center text-sm"
+            >
+              {tx("🛡️ Entrar com ID Guardian", "🛡️ Sign in with ID Guardian")}
+            </a>
+          </div>
+        ) : null}
 
         <div className="mt-4 grid gap-2">
           {mode !== "forgot" ? (

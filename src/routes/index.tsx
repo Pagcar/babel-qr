@@ -150,7 +150,7 @@ function Index() {
                 className="btn-base btn-primary px-7"
                 onClick={() => track("hero_cta_click", { cta: "create_qr" })}
               >
-                {tx("Criar conta grátis", "Create free account")}
+                {tx("Entrar ou criar conta com e-mail", "Sign in or create account with email")}
               </Link>
               <Link
                 to="/demo"
@@ -162,13 +162,13 @@ function Index() {
               >
                 {tx("Experimentar ao vivo", "Try live demo")}
               </Link>
-              <a
-                href="/api/auth/id-guardian/start"
-                className="btn-base border border-emerald-400/40 bg-emerald-500/15 px-6 text-emerald-100 hover:bg-emerald-500/25"
-              >
-                🛡️ {tx("Entrar com ID Guardian", "Sign in with ID Guardian")}
-              </a>
             </div>
+            <p className="mt-3 text-xs text-slate-300">
+              {tx("Já possui ID Guardian?", "Already have an ID Guardian?")}{" "}
+              <Link to="/auth" className="font-semibold text-emerald-300 underline hover:text-emerald-200">
+                {tx("Acesse na tela de login", "Sign in on the login screen")}
+              </Link>
+            </p>
 
             <ul className="mx-auto mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs font-medium text-slate-300 sm:text-sm">
               <li>✓ {tx("Cadastro grátis, sem cartão · QR Code liberado com pacote de minutos", "Free sign-up, no card · QR Code unlocked with a minute pack")}</li>
