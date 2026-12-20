@@ -191,6 +191,7 @@ export async function handleIdGuardianSsoRequest(request: Request, env?: unknown
     const secureFlag = url.protocol === "https:" ? "; Secure" : "";
     const cookieVal = `${SSO_COOKIE}=${payloadB64}.${sig}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${secureFlag}`;
 
+    const loginHint = (url.searchParams.get("login_hint") || "").trim();
     const authUrl = new URL(`${cfg.issuer}/oauth/authorize`);
     authUrl.searchParams.set("response_type", "code");
     authUrl.searchParams.set("client_id", cfg.clientId);
@@ -200,6 +201,7 @@ export async function handleIdGuardianSsoRequest(request: Request, env?: unknown
     authUrl.searchParams.set("nonce", nonce);
     authUrl.searchParams.set("code_challenge", codeChallenge);
     authUrl.searchParams.set("code_challenge_method", "S256");
+    if (loginHint) authUrl.searchParams.set("login_hint", loginHint);
 
     return new Response(null, {
       status: 302,
