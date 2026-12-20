@@ -10,7 +10,7 @@ export const Route = createFileRoute("/auth")({
       { name: "robots", content: "noindex, nofollow" },
       {
         name: "description",
-        content: "Acesse sua conta TouristTalk para conversar, acompanhar minutos e administrar seus pontos.",
+        content: "Acesse sua conta TouristTalk com Login Único ID Guardian para conversar, acompanhar minutos e administrar seus pontos.",
       },
       { property: "og:title", content: "Entrar — TouristTalk" },
       { property: "og:description", content: "Converse. Entenda. Seja entendido." },
@@ -19,25 +19,20 @@ export const Route = createFileRoute("/auth")({
     ],
   }),
   validateSearch: (search: Record<string, unknown>): { next?: string } => {
-    const next = typeof search['next'] === "string" ? (search['next'] as string) : "";
+    const next = typeof search["next"] === "string" ? (search["next"] as string) : "";
     return next.startsWith("/") && !next.startsWith("//") ? { next } : {};
   },
   component: AuthPage,
 });
-
-type Mode = "signin" | "signup" | "forgot";
 
 function AuthPage() {
   const { tx } = useI18n();
   const navigate = useNavigate();
   const { next } = Route.useSearch();
   const go = () => navigate({ to: (next || "/app") as "/app" });
-  const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [idgSsoEnabled, setIdgSsoEnabled] = useState(false);
 
   // Já autenticado ou retorno de SSO ID Guardian? Resolve sessão automaticamente.
   useEffect(() => {
@@ -49,8 +44,14 @@ function AuthPage() {
     if (idgError) {
       setMessage(
         idgError === "email_not_verified"
-          ? "Seu e-mail no ID Guardian precisa estar verificado para entrar."
-          : "Não foi possível concluir o login com ID Guardian. Tente novamente.",
+          ? tx(
+              "Seu e-mail no ID Guardian precisa estar verificado para entrar.",
+              "Your ID Guardian email must be verified to sign in.",
+            )
+          : tx(
+              "Não foi possível concluir o login com ID Guardian. Tente novamente.",
+              "Could not complete ID Guardian sign-in. Please try again.",
+            ),
       );
     }
 
@@ -61,7 +62,12 @@ function AuthPage() {
         .then(({ error }) => {
           if (!active) return;
           if (error) {
-            setMessage("Link de sessão ID Guardian expirado. Tente entrar novamente.");
+            setMessage(
+              tx(
+                "Link de sessão ID Guardian expirado. Clique abaixo para entrar novamente.",
+                "ID Guardian session link expired. Click below to sign in again.",
+              ),
+            );
             setLoading(false);
           } else {
             void go();
@@ -69,16 +75,9 @@ function AuthPage() {
         });
     } else {
       void supabase.auth.getSession().then(({ data }) => {
-        if (active && data.session) go();
+        if (active && data.session) void go();
       });
     }
-
-    void fetch("/api/auth/id-guardian/status")
-      .then((r) => r.json())
-      .then((d: { enabled?: boolean }) => {
-        if (active && d?.enabled) setIdgSsoEnabled(true);
-      })
-      .catch(() => {});
 
     return () => {
       active = false;
@@ -86,44 +85,15 @@ function AuthPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  function startIdGuardianLogin(e?: React.FormEvent) {
+    e?.preventDefault();
     setLoading(true);
     setMessage(null);
-    try {
-      if (mode === "forgot") {
-        const { error } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: `${window.location.origin}/reset-password`,
-        });
-        if (error) throw error;
-        setMessage("Se existir uma conta com esse e-mail, enviamos um link para criar uma nova senha.");
-      } else if (mode === "signup") {
-        const { error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: { emailRedirectTo: `${window.location.origin}/app` },
-        });
-        if (error) throw error;
-        setMessage("Conta criada. Se pedirmos confirmação, verifique seu e-mail.");
-        const { data } = await supabase.auth.getSession();
-        if (data.session) void go();
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-        void go();
-      }
-    } catch (err) {
-      const raw = err instanceof Error ? err.message : "";
-      setMessage(
-        /invalid login/i.test(raw)
-          ? "E-mail ou senha incorretos."
-          : /already registered/i.test(raw)
-            ? "Já existe uma conta com esse e-mail. Faça login."
-            : "Não foi possível concluir. Tente novamente em instantes.",
-      );
-    } finally {
-      setLoading(false);
-    }
+    const params = new URLSearchParams();
+    params.set("next", next || "/app");
+    const clean = email.trim().toLowerCase();
+    if (clean) params.set("login_hint", clean);
+    window.location.href = `/api/auth/id-guardian/login?${params.toString()}`;
   }
 
   return (
@@ -132,86 +102,57 @@ function AuthPage() {
         <Link to="/" className="font-display text-2xl font-extrabold tracking-tight">
           Tourist<span className="text-primary">Talk</span>
         </Link>
-        <p className="mt-1 text-sm text-muted-foreground">{tx("Converse. Entenda. Seja entendido.", "Talk. Understand. Be understood.")}</p>
-
-        <h1 className="mt-5 text-lg font-bold">{tx("Bem-vindo ao TouristTalk", "Welcome to TouristTalk")}</h1>
-        <p className="text-sm text-muted-foreground">Welcome to TouristTalk · Bienvenido a TouristTalk</p>
-        <p className="mt-3 text-sm font-semibold text-foreground">
-          {mode === "signin" ? tx("Entrar com e-mail e senha", "Sign in with email & password") : mode === "signup" ? tx("Criar conta com e-mail", "Create account with email") : tx("Recuperar acesso", "Recover access")}
+        <p className="mt-1 text-sm text-muted-foreground">
+          {tx("Converse. Entenda. Seja entendido.", "Talk. Understand. Be understood.")}
         </p>
-        {mode !== "forgot" ? (
-          <div className="mt-3 rounded-lg border border-primary/30 bg-primary/10 p-3 text-sm">
-            <p className="font-semibold text-primary">{tx("Cadastro grátis, sem cartão", "Free sign-up, no card required")}</p>
-            <p className="mt-1 text-muted-foreground">
-              {tx("Cadastro grátis, sem cartão. O QR Code do seu comércio é liberado ao ativar um pacote de minutos (consulte a tabela oficial em Planos).", "Free sign-up, no card required. Your business QR Code is unlocked upon activating a minute pack (see official pricing in Plans).")}
-            </p>
-          </div>
-        ) : null}
 
-        <form onSubmit={submit} className="mt-4 grid gap-3">
+        <h1 className="mt-5 text-lg font-bold">{tx("Entrar ou criar conta", "Sign in or create account")}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {tx(
+            "Login único pelo ID Guardian: use a mesma conta da Caixinha, Vitrine de Veículos e ecossistema PagCar. Se ainda não tem conta, criamos na hora.",
+            "Single sign-on via ID Guardian: use your single PagCar ecosystem account. If you don't have one yet, you can create it in seconds.",
+          )}
+        </p>
+
+        <div className="mt-3 rounded-lg border border-primary/30 bg-primary/10 p-3 text-sm">
+          <p className="font-semibold text-primary">
+            {tx("Cadastro grátis, sem cartão", "Free sign-up, no card required")}
+          </p>
+          <p className="mt-1 text-muted-foreground">
+            {tx(
+              "O QR Code do seu comércio é liberado ao ativar um pacote de minutos. Para testar grátis sem conta, use a Demonstração de 2 minutos.",
+              "Your business QR Code unlocks with a minute pack. To try free without an account, use the 2-minute Demo.",
+            )}
+          </p>
+        </div>
+
+        <form onSubmit={startIdGuardianLogin} className="mt-4 grid gap-3">
           <input
             type="email"
-            required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="seu@email.com"
+            placeholder={tx("Seu e-mail (opcional)", "Your email (optional)")}
             className="min-h-14 rounded-2xl border border-input bg-background px-4 text-base"
           />
-          {mode !== "forgot" ? (
-            <input
-              type="password"
-              required
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={tx("Senha", "Password")}
-              className="min-h-14 rounded-2xl border border-input bg-background px-4 text-base"
-            />
-          ) : null}
           <button type="submit" disabled={loading} className="btn-base btn-primary w-full">
-            {mode === "signin" ? tx("ENTRAR COM E-MAIL", "SIGN IN WITH EMAIL") : mode === "signup" ? tx("CRIAR CONTA", "CREATE ACCOUNT") : tx("ENVIAR LINK", "SEND LINK")}
+            {loading
+              ? tx("CONECTANDO AO ID GUARDIAN...", "CONNECTING TO ID GUARDIAN...")
+              : tx("🛡️ CONTINUAR COM ID GUARDIAN", "🛡️ CONTINUE WITH ID GUARDIAN")}
           </button>
         </form>
 
         {message ? <p className="mt-4 text-sm font-medium text-destructive">{message}</p> : null}
 
-        {mode !== "forgot" && idgSsoEnabled ? (
-          <div className="mt-5 border-t border-border pt-4">
-            <p className="mb-2 text-center text-xs text-muted-foreground">
-              {tx("Já possui conta verificada no ID Guardian?", "Already have a verified ID Guardian account?")}
-            </p>
-            <a
-              href={`/api/auth/id-guardian/login?next=${encodeURIComponent(next || "/app")}`}
-              className="btn-base btn-secondary flex w-full items-center justify-center gap-2 text-center text-sm"
-            >
-              {tx("🛡️ Entrar com ID Guardian", "🛡️ Sign in with ID Guardian")}
-            </a>
-          </div>
-        ) : null}
-
-        <div className="mt-4 grid gap-2">
-          {mode !== "forgot" ? (
-            <button
-              type="button"
-              onClick={() => {
-                setMessage(null);
-                setMode("forgot");
-              }}
-              className="text-sm font-semibold text-primary"
-            >
-              {tx("Esqueci minha senha", "Forgot my password")}
-            </button>
-          ) : null}
-          <button
-            type="button"
-            onClick={() => {
-              setMessage(null);
-              setMode(mode === "signin" ? "signup" : "signin");
-            }}
-            className="text-sm font-semibold text-primary"
+        <div className="mt-5 flex flex-col gap-2 border-t border-border pt-4 text-center text-sm">
+          <a
+            href="https://idguardian.pagcar.com.br/auth"
+            className="font-semibold text-primary hover:underline"
           >
-            {mode === "signin" ? tx("Criar minha conta", "Create my account") : tx("Já tenho conta", "I already have an account")}
-          </button>
+            {tx("Esqueci minha senha (recuperar no ID Guardian)", "Forgot password (recover in ID Guardian)")}
+          </a>
+          <Link to="/demo" className="text-muted-foreground hover:text-foreground">
+            {tx("Ou testar demonstração grátis de 2 min sem login →", "Or try free 2-min demo without login →")}
+          </Link>
         </div>
       </div>
     </main>
