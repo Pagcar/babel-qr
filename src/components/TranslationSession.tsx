@@ -26,6 +26,16 @@ import type { PeerRole } from "@/lib/peer";
 import { useConversation } from "@/lib/core/conversation/useConversation";
 import { TERMINAL_STATES, type MicState } from "@/lib/core/conversation/machine";
 import { getStrings, toInterfaceLanguage, type ConversationStrings } from "@/lib/core/conversation/strings";
+import {
+  getVoiceGuideReplayLabel,
+  getVoiceGuideText,
+  getVoiceGuideToggleLabel,
+  loadVoiceGuideEnabled,
+  saveVoiceGuideEnabled,
+  speakVoiceGuide,
+  stopVoiceGuide,
+  type VoiceGuideKey,
+} from "@/lib/core/conversation/voice-guide";
 
 function fmt(seconds: number) {
   const m = Math.floor(seconds / 60);
@@ -109,6 +119,11 @@ export function TranslationSession({
   const sendingRef = useRef(false);
   // Som bloqueado pelo navegador: é um aviso, nunca um estado da conversa.
   const [soundBlocked, setSoundBlocked] = useState(false);
+  // Guia de voz dinâmico (Web Speech Synthesis nativa, custo R$ 0,00).
+  const [voiceGuideEnabled, setVoiceGuideEnabled] = useState<boolean>(() => loadVoiceGuideEnabled());
+  const introSpokenRef = useRef(false);
+  const introSpokenAtRef = useRef(0);
+  const prevGuideKeyRef = useRef<VoiceGuideKey | null>(null);
 
   const engineRef = useRef<VoiceEngine | null>(null);
   const recorderRef = useRef<Recorder | null>(null);
@@ -138,6 +153,7 @@ export function TranslationSession({
       queue.requeueFront(item.id);
       return;
     }
+    stopVoiceGuide();
     setPlayingId(item.id);
     patch(item.id, { state: "PLAYING" });
     convRef.current?.sendTurn("PLAYING", role);
@@ -200,6 +216,7 @@ export function TranslationSession({
   // ---------- Mídia (mic + interpretador) ----------
 
   const stopMedia = useCallback(async () => {
+    stopVoiceGuide();
     recorderRef.current?.cancel();
     recorderRef.current = null;
     setDraft(null);
@@ -412,6 +429,7 @@ export function TranslationSession({
     if (!mediaReady || !stream || !canRecord || sendingRef.current || recorderRef.current) return;
     // Proteção contra eco: não gravar por cima de um áudio recebido tocando.
     if (queueRef.current?.current) return;
+    stopVoiceGuide();
     setError(null);
     void engineRef.current?.unlockAudio();
     try {
@@ -470,6 +488,7 @@ export function TranslationSession({
 
   function onListen() {
     if (draft?.state !== "RECORDED" || queueRef.current?.current) return;
+    stopVoiceGuide();
     reviewRef.current?.pause();
     const url = URL.createObjectURL(draft.clip.wav);
     const el = new Audio(url);
@@ -607,6 +626,7 @@ export function TranslationSession({
   async function onReplayReceived(item: Msg) {
     const engine = engineRef.current;
     if (!engine || !item.translated || playingId) return;
+    stopVoiceGuide();
     setSoundBlocked(false);
     await engine.unlockAudio().catch(() => {});
     setPlayingId(item.id);
@@ -693,6 +713,91 @@ export function TranslationSession({
       onCancelRecording();
     }
   }, [peerRecording, role]);
+
+  // ---------- Guia de voz dinâmico (pré-instrução + navegabilidade) ----------
+  const currentGuideKey: VoiceGuideKey = terminal
+    ? "ended"
+    : draft?.state === "RECORDING"
+      ? "recording_hint"
+      : draft?.state === "RECORDED"
+        ? "draft_ready"
+        : (state === "RINGING" || state === "ACKNOWLEDGED") && conv.isCallee
+          ? "incoming_call"
+          : soundBlocked || (!playingId && (pendingReceived || activeTurnBlock === "playback"))
+            ? "received_tap_to_play"
+            : peerRecording || peerProcessing
+              ? "other_speaking"
+              : sending || activeTurnBlock === "reply"
+                ? "sent_waiting"
+                : state === "ACTIVE" && mediaReady && canRecord
+                  ? "connected_your_turn"
+                  : "welcome_intro";
+
+  // Cancela qualquer fala do guia ao sair da tela.
+  useEffect(() => () => stopVoiceGuide(), []);
+
+  // Pré-instrução imediata assim que a pessoa entra na sala.
+  useEffect(() => {
+    if (!voiceGuideEnabled || introSpokenRef.current || terminal) return;
+    if (draft?.state === "RECORDING" || playingId) return;
+    const timer = window.setTimeout(() => {
+      if (introSpokenRef.current) return;
+      introSpokenRef.current = true;
+      introSpokenAtRef.current = Date.now();
+      prevGuideKeyRef.current = "welcome_intro";
+      speakVoiceGuide("welcome_intro", sourceLanguage, true, true);
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [voiceGuideEnabled, sourceLanguage, terminal, draft?.state, playingId]);
+
+  // Instruções dinâmicas conforme a navegabilidade da conversa.
+  useEffect(() => {
+    if (!voiceGuideEnabled) return;
+    if (draft?.state === "RECORDING" || playingId) {
+      stopVoiceGuide();
+      return;
+    }
+    if (currentGuideKey === prevGuideKeyRef.current) return;
+    // Evita cortar a pré-instrução de entrada logo nos primeiros segundos ao conectar.
+    if (currentGuideKey === "connected_your_turn" && Date.now() - introSpokenAtRef.current < 8500) {
+      prevGuideKeyRef.current = currentGuideKey;
+      return;
+    }
+    prevGuideKeyRef.current = currentGuideKey;
+    if (currentGuideKey === "welcome_intro" || currentGuideKey === "recording_hint") return;
+    speakVoiceGuide(currentGuideKey, sourceLanguage, voiceGuideEnabled);
+  }, [currentGuideKey, voiceGuideEnabled, sourceLanguage, draft?.state, playingId]);
+
+  // Lembrete gentil após 12s parado na sua vez de falar.
+  useEffect(() => {
+    if (!voiceGuideEnabled || state !== "ACTIVE" || !mediaReady || !canRecord || draft || playingId || soundBlocked) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      speakVoiceGuide("idle_reminder", sourceLanguage, true, true);
+    }, 12_000);
+    return () => window.clearTimeout(timer);
+  }, [voiceGuideEnabled, state, mediaReady, canRecord, draft, playingId, soundBlocked, msgs.length, sourceLanguage]);
+
+  function onToggleVoiceGuide() {
+    const next = !voiceGuideEnabled;
+    setVoiceGuideEnabled(next);
+    saveVoiceGuideEnabled(next);
+    if (!next) {
+      stopVoiceGuide();
+    } else if (draft?.state !== "RECORDING" && !playingId) {
+      speakVoiceGuide(currentGuideKey === "recording_hint" ? "connected_your_turn" : currentGuideKey, sourceLanguage, true, true);
+    }
+  }
+
+  function onReplayVoiceGuide() {
+    if (draft?.state === "RECORDING" || playingId) return;
+    if (!voiceGuideEnabled) {
+      setVoiceGuideEnabled(true);
+      saveVoiceGuideEnabled(true);
+    }
+    speakVoiceGuide(currentGuideKey === "recording_hint" ? "welcome_intro" : currentGuideKey, sourceLanguage, true, true);
+  }
   const recSeconds = draft?.state === "RECORDING" ? Math.floor((Date.now() - draft.startedAt) / 1000) : 0;
   void recTick;
   function endedText(): string {
@@ -726,16 +831,31 @@ export function TranslationSession({
   return (
     <section className="grid gap-5">
       <div className="card-soft p-5">
-        {/* Quem é quem + cronômetro */}
-        <div className="flex items-center justify-between gap-4">
+        {/* Quem é quem + guia de voz + cronômetro */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-lg font-semibold">
             <span aria-hidden>{src.flag}</span> {S.you} · {src.label}
             <span className="mx-2 text-muted-foreground">↔</span>
             <span aria-hidden>{dst.flag}</span> {peerName}
           </div>
-          {state === "ACTIVE" || state === "ACCEPTED" ? (
-            <div className="font-display text-2xl tabular-nums">{fmt(elapsed)}</div>
-          ) : null}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onToggleVoiceGuide}
+              aria-pressed={voiceGuideEnabled}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                voiceGuideEnabled
+                  ? "border-primary/40 bg-primary/10 text-primary"
+                  : "border-border bg-secondary text-muted-foreground"
+              }`}
+            >
+              <span aria-hidden>{voiceGuideEnabled ? "🔊" : "🔇"}</span>
+              <span>{getVoiceGuideToggleLabel(sourceLanguage, voiceGuideEnabled)}</span>
+            </button>
+            {state === "ACTIVE" || state === "ACCEPTED" ? (
+              <div className="font-display text-2xl tabular-nums">{fmt(elapsed)}</div>
+            ) : null}
+          </div>
         </div>
         {state === "ACTIVE" || state === "ACCEPTED" ? (
           <div className="mt-1 text-right">
@@ -792,6 +912,27 @@ export function TranslationSession({
               ? `🟡 ${S.reconnecting}`
               : `🔴 ${S.connectionLost}`}
         </div>
+
+        {/* Faixa de pré-instrução e orientação dinâmica no idioma nativo */}
+        {!terminal ? (
+          <div className="mt-3 flex items-start justify-between gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-3 text-sm">
+            <p className="leading-snug text-foreground">
+              <span className="mr-1.5" aria-hidden>
+                💡
+              </span>
+              {getVoiceGuideText(currentGuideKey, sourceLanguage)}
+            </p>
+            {draft?.state !== "RECORDING" && !playingId ? (
+              <button
+                type="button"
+                onClick={onReplayVoiceGuide}
+                className="shrink-0 rounded-full bg-background px-2.5 py-1 text-xs font-semibold text-primary shadow-sm ring-1 ring-primary/20 hover:bg-primary/10"
+              >
+                🔊 {getVoiceGuideReplayLabel(sourceLanguage)}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
 
         {/* IDLE: presença no ponto. Estar conectado não é estar chamando. */}
         {state === "IDLE" ? (
