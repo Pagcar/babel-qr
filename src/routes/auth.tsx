@@ -101,8 +101,8 @@ function AuthPage() {
         <h1 className="mt-5 text-lg font-bold">{tx("Entrar ou criar conta", "Sign in or create account")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {tx(
-            "Login único pelo ID Guardian: use a mesma conta da Caixinha, Vitrine de Veículos e ecossistema PagCar. Se ainda não tem conta, criamos na hora.",
-            "Single sign-on via ID Guardian: use your single PagCar ecosystem account. If you don't have one yet, you can create it in seconds.",
+            "Login único pelo ID Guardian. Use a mesma conta e senha para acessar os serviços conectados ao ecossistema PagCar.",
+            "Single sign-on via ID Guardian. Use the same account and password to access connected PagCar ecosystem services.",
           )}
         </p>
 
