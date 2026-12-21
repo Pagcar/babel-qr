@@ -11,8 +11,16 @@
   "observability": {
     "enabled": true
   },
+  "services": [
+    {
+      "binding": "ID_GUARDIAN",
+      "service": "id-guardian"
+    }
+  ],
   "vars": {
     "AZURE_SPEECH_REGION": "brazilsouth",
-    "AZURE_SPEECH_ENDPOINT": "https://brazilsouth.api.cognitive.microsoft.com/"
+    "AZURE_SPEECH_ENDPOINT": "https://brazilsouth.api.cognitive.microsoft.com/",
+    "ID_GUARDIAN_ISSUER": "https://idguardian.pagcar.com.br",
+    "ID_GUARDIAN_CLIENT_ID": "idg_app_bc37ce3161d6eca086e5f2e5594e7a2c"
   }
 }
