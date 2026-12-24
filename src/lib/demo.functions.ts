@@ -75,6 +75,13 @@ export const joinDemoRoom = createServerFn({ method: "POST" })
     if (!resolved) return null;
     const limits = await getDemoLimits(supabaseAdmin);
     const { room, role } = resolved;
+    const { recordActivity } = await import("./core/metrics/activity.server");
+    await recordActivity({
+      kind: "demo_join",
+      fromLanguage: room.host_language,
+      toLanguage: room.guest_language,
+      action: role,
+    });
     return {
       role,
       code: room.code,
