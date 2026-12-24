@@ -3,25 +3,52 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { detectAiBot, isTrackablePath } from "./lib/seo/ai-bots";
+import { normalizePagePath } from "./lib/core/metrics/activity";
 import { handleIdGuardianSsoRequest } from "./lib/auth/id-guardian-sso.server";
 import { handleTouristTalkPartnerApiRequest } from "./lib/api/partner-api.server";
 
-/** Registra visita de robô (só nome, país ISO e caminho curto). Nunca bloqueia a resposta. */
-function trackBot(request: Request, ctx: unknown) {
+const GENERIC_CRAWLER_RE = /bot|crawler|spider|headless|uptime|monitor|pingdom|curl|wget|python|go-http|node-fetch|axios/i;
+const PRIVATE_PATH_PREFIXES = ["/admin", "/painel", "/atendimento", "/app", "/inicio", "/auth", "/reset-password"];
+
+/** Registra visita de robô de IA/buscador ou visita humana pública (só país ISO e rota curta). Nunca bloqueia a resposta. */
+function trackTraffic(request: Request, ctx: unknown) {
   try {
     if (request.method !== "GET") return;
     const url = new URL(request.url);
     if (url.hostname !== CANONICAL_HOST || !isTrackablePath(url.pathname)) return;
-    const bot = detectAiBot(request.headers.get("user-agent"));
-    if (!bot) return;
+    const ua = request.headers.get("user-agent") ?? "";
+    const bot = detectAiBot(ua);
     const country = (request.headers.get("cf-ipcountry") ?? "XX").toUpperCase();
+    const safeCountry = /^[A-Z]{2}$/.test(country) ? country : "XX";
+
+    if (bot) {
+      const task = (async () => {
+        const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+        await supabaseAdmin.from("activity_events").insert({
+          kind: "ai_bot",
+          country: safeCountry,
+          action: bot.slice(0, 16),
+          from_language: url.pathname.slice(0, 16),
+        });
+      })().catch(() => {});
+      (ctx as { waitUntil?: (p: Promise<unknown>) => void })?.waitUntil?.(task);
+      return;
+    }
+
+    // Visitas humanas: só navegação real de documento HTML em páginas públicas.
+    if (!ua || GENERIC_CRAWLER_RE.test(ua)) return;
+    const accept = request.headers.get("accept") ?? "";
+    const dest = request.headers.get("sec-fetch-dest") ?? "";
+    if (!accept.includes("text/html") || (dest && dest !== "document")) return;
+    if (PRIVATE_PATH_PREFIXES.some((p) => url.pathname === p || url.pathname.startsWith(`${p}/`))) return;
+
+    const pagePath = normalizePagePath(url.pathname);
     const task = (async () => {
       const { supabaseAdmin } = await import("./integrations/supabase/client.server");
       await supabaseAdmin.from("activity_events").insert({
-        kind: "ai_bot",
-        country: /^[A-Z]{2}$/.test(country) ? country : "XX",
-        action: bot.slice(0, 16),
-        from_language: url.pathname.slice(0, 16),
+        kind: "page_view",
+        country: safeCountry,
+        action: pagePath,
       });
     })().catch(() => {});
     (ctx as { waitUntil?: (p: Promise<unknown>) => void })?.waitUntil?.(task);
@@ -110,53 +137,25 @@ function legacyDateSuffixRedirect(request: Request): Response | null {
   });
 }
 
-function applySecurityHeaders(response: Response): Response {
-  const headers = new Headers(response.headers);
-  if (!headers.has("Strict-Transport-Security")) {
-    headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
-  }
-  if (!headers.has("X-Content-Type-Options")) {
-    headers.set("X-Content-Type-Options", "nosniff");
-  }
-  if (!headers.has("Referrer-Policy")) {
-    headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  }
-  if (!headers.has("X-Frame-Options")) {
-    headers.set("X-Frame-Options", "SAMEORIGIN");
-  }
-  if (!headers.has("Permissions-Policy")) {
-    headers.set("Permissions-Policy", "geolocation=(self), microphone=(self), camera=(self)");
-  }
-  return new Response(response.body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers,
-  });
-}
-
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const legacy = legacyDateSuffixRedirect(request);
-      if (legacy) return applySecurityHeaders(legacy);
+      if (legacy) return legacy;
       const ssoResp = await handleIdGuardianSsoRequest(request, env);
-      if (ssoResp) return applySecurityHeaders(ssoResp);
+      if (ssoResp) return ssoResp;
       const partnerResp = await handleTouristTalkPartnerApiRequest(request, env);
-      if (partnerResp) return applySecurityHeaders(partnerResp);
-      trackBot(request, ctx);
+      if (partnerResp) return partnerResp;
+      trackTraffic(request, ctx);
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return applySecurityHeaders(
-        applyIndexingHeaders(request, await normalizeCatastrophicSsrResponse(response)),
-      );
+      return applyIndexingHeaders(request, await normalizeCatastrophicSsrResponse(response));
     } catch (error) {
       console.error(error);
-      return applySecurityHeaders(
-        new Response(renderErrorPage(), {
-          status: 500,
-          headers: { "content-type": "text/html; charset=utf-8" },
-        }),
-      );
+      return new Response(renderErrorPage(), {
+        status: 500,
+        headers: { "content-type": "text/html; charset=utf-8" },
+      });
     }
   },
 };
