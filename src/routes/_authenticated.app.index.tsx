@@ -5,6 +5,7 @@ import { getMyCreditActivity } from "@/lib/billing.functions";
 import { modeLabel } from "@/lib/core/account/mode";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { OfflineCoverageCard } from "@/components/OfflineCoverageCard";
+import { PagCarGuideWidget } from "@/components/guide/PagCarGuideWidget";
 
 export const Route = createFileRoute("/_authenticated/app/")({
   head: () => ({
@@ -41,12 +42,7 @@ function AppDashboard() {
   const totalMinutes = Math.floor(wallet.totalSeconds / 60);
   const hasMerchant = Boolean(data.merchant);
   const isMerchant = data.mode.current === "merchant";
-  const entitlementLabel =
-    minutes <= 0
-      ? "Sem minutos — recarregue para conversar"
-      : data.entitlement.active
-        ? "Ativo"
-        : "Aguardando pacote";
+  const entitlementLabel = data.entitlement.active ? "Ativo" : "Aguardando pacote";
   const fmt = (n: number) => n.toLocaleString("pt-BR");
 
   return (
@@ -93,12 +89,7 @@ function AppDashboard() {
         </section>
       ) : (
         <section className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Card
-            to="/demo"
-            icon="◉"
-            title="Testar demonstração"
-            text="Demonstração de 2 min entre dois aparelhos; para conversar de verdade, escaneie o QR Code do comércio."
-          />
+          <Card to="/demo" icon="◉" title="Iniciar conversação" text="Abra uma conversa traduzida em tempo real." />
           <Card to="/pricing" icon="▣" title="Recarga de minutos" text="Veja os pacotes e adicione minutos à sua conta." />
           <Card to="/app/interprete" icon="🎙" title="Intérprete de bolso" text="Um celular, duas pessoas: rua, padaria, táxi, metrô." />
           <Card to="/app/emergencia" icon="✚" title="Ficha de emergência SOS" text="Dados médicos e contato. Você liga e desliga quando quiser." />
@@ -118,6 +109,7 @@ function AppDashboard() {
       ) : null}
 
       <CreditActivity />
+      <PagCarGuideWidget nativeLanguage="pt-BR" />
     </main>
   );
 }
