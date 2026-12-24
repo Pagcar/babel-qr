@@ -137,25 +137,53 @@ function legacyDateSuffixRedirect(request: Request): Response | null {
   });
 }
 
+function applySecurityHeaders(response: Response): Response {
+  const headers = new Headers(response.headers);
+  if (!headers.has("Strict-Transport-Security")) {
+    headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
+  if (!headers.has("X-Content-Type-Options")) {
+    headers.set("X-Content-Type-Options", "nosniff");
+  }
+  if (!headers.has("Referrer-Policy")) {
+    headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  }
+  if (!headers.has("X-Frame-Options")) {
+    headers.set("X-Frame-Options", "SAMEORIGIN");
+  }
+  if (!headers.has("Permissions-Policy")) {
+    headers.set("Permissions-Policy", "geolocation=(self), microphone=(self), camera=(self)");
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const legacy = legacyDateSuffixRedirect(request);
-      if (legacy) return legacy;
+      if (legacy) return applySecurityHeaders(legacy);
       const ssoResp = await handleIdGuardianSsoRequest(request, env);
-      if (ssoResp) return ssoResp;
+      if (ssoResp) return applySecurityHeaders(ssoResp);
       const partnerResp = await handleTouristTalkPartnerApiRequest(request, env);
-      if (partnerResp) return partnerResp;
+      if (partnerResp) return applySecurityHeaders(partnerResp);
       trackTraffic(request, ctx);
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return applyIndexingHeaders(request, await normalizeCatastrophicSsrResponse(response));
+      return applySecurityHeaders(
+        applyIndexingHeaders(request, await normalizeCatastrophicSsrResponse(response)),
+      );
     } catch (error) {
       console.error(error);
-      return new Response(renderErrorPage(), {
-        status: 500,
-        headers: { "content-type": "text/html; charset=utf-8" },
-      });
+      return applySecurityHeaders(
+        new Response(renderErrorPage(), {
+          status: 500,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+      );
     }
   },
 };
