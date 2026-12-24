@@ -6,6 +6,7 @@ import { TeamPanel } from "@/components/TeamPanel";
 import { ListingEditor } from "@/components/site/ListingEditor";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { OfflineReadiness } from "@/components/OfflineReadiness";
+import { PagCarGuideWidget } from "@/components/guide/PagCarGuideWidget";
 import {
   getMyMerchant,
   createMerchant,
@@ -291,58 +292,36 @@ function PainelPage() {
                 onClick={() => create.mutate()}
                 className="btn-base btn-primary w-full disabled:opacity-50"
               >
-                CRIAR MEU ESTABELECIMENTO
+                CRIAR QR CODE PERMANENTE
               </button>
-              <p className="text-xs text-muted-foreground">
-                Cadastro grátis, sem cartão. O QR Code do seu comércio é liberado ao ativar um pacote de minutos (consulte a tabela oficial em Recarga / Planos).
-              </p>
               {create.isError ? (
                 <p className="text-sm text-destructive">Não foi possível criar. Tente novamente.</p>
               ) : null}
             </div>
+            <PagCarGuideWidget nativeLanguage="pt-BR" />
           </div>
         ) : (
           <div className="mt-6 grid gap-5">
             {!merchant.is_available ? (
               <div className="card-soft border-2 border-primary p-5 print:hidden">
                 <p className="font-extrabold text-foreground">⚪ Seu ponto está offline — os turistas ainda não conseguem chamar você.</p>
-                {(billing?.remainingMinutes ?? 0) <= 0 ? (
-                  <p className="mt-2 rounded-xl bg-destructive/10 p-3 text-xs font-medium text-destructive">
-                    Você está com 0 minutos disponíveis. Adquira um pacote de minutos na aba Recarga para liberar o QR Code e atender turistas.
-                  </p>
-                ) : null}
                 <button
                   type="button"
                   onClick={() => availability.mutate(true)}
-                  disabled={(billing?.remainingMinutes ?? 0) <= 0 || availability.isPending}
-                  className="btn-base btn-primary mt-3 w-full disabled:opacity-50"
+                  className="btn-base btn-primary mt-3 w-full"
                 >
                   🟢 Ficar disponível agora
                 </button>
-                {(billing?.remainingMinutes ?? 0) <= 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => setTab("plano")}
-                    className="btn-base btn-secondary mt-2 w-full"
-                  >
-                    Ver pacotes de minutos
-                  </button>
-                ) : (
-                  <Link to="/atendimento" className="btn-base btn-secondary mt-2 w-full">
-                    🎧 Abrir a Central de Atendimento
-                  </Link>
-                )}
+                <Link to="/atendimento" className="btn-base btn-secondary mt-2 w-full">
+                  🎧 Abrir a Central de Atendimento
+                </Link>
               </div>
             ) : null}
-            <div className="card-soft p-5 print:hidden">
-              <p className="text-xs font-bold uppercase tracking-widest text-primary">Guia de boas-vindas</p>
-              <ol className="mt-2 grid gap-2 text-sm text-foreground">
-                <li><strong>1.</strong> Teste com um colega em dois celulares: <Link to="/demo" className="font-semibold text-primary underline">simular conversa</Link>.</li>
-                <li><strong>2.</strong> Imprima ou mostre seu QR Code (aba QR Codes abaixo) no balcão, mesa, quarto, crachá ou carro.</li>
-                <li><strong>3.</strong> Fique disponível e abra a Central de Atendimento para receber os turistas.</li>
-              </ol>
-              <p className="mt-2 text-xs text-muted-foreground">Para o turista é sempre grátis. Você só usa minutos quando atende.</p>
-            </div>
+            <PagCarGuideWidget
+              nativeLanguage={merchant.native_language || "pt-BR"}
+              onSelectTab={setTab}
+              showInlineCard
+            />
             <div className="card-soft p-5 print:hidden">
               <h1 className="text-2xl font-extrabold">{merchant.name}</h1>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -360,18 +339,12 @@ function PainelPage() {
 
               <button
                 type="button"
-                disabled={(!merchant.is_available && (billing?.remainingMinutes ?? 0) <= 0) || availability.isPending}
-                onClick={() => {
-                  if (!merchant.is_available && (billing?.remainingMinutes ?? 0) <= 0) return;
-                  availability.mutate(!merchant.is_available);
-                }}
-                className={`btn-base mt-4 w-full disabled:cursor-not-allowed disabled:opacity-50 ${merchant.is_available ? "btn-primary" : "btn-secondary"}`}
+                onClick={() => availability.mutate(!merchant.is_available)}
+                className={`btn-base mt-4 w-full ${merchant.is_available ? "btn-primary" : "btn-secondary"}`}
               >
                 {merchant.is_available
                   ? "🟢 ESTOU DISPONÍVEL"
-                  : (billing?.remainingMinutes ?? 0) <= 0
-                    ? "⚪ SEM MINUTOS — RECARREGUE PARA ATIVAR"
-                    : "⚪ INDISPONÍVEL — ATIVAR ATENDIMENTO"}
+                  : "⚪ INDISPONÍVEL — ATIVAR ATENDIMENTO"}
               </button>
 
               <div className="mt-4 grid gap-2">
@@ -420,11 +393,7 @@ function PainelPage() {
             </div>
 
             {tab === "equipe" ? (
-              <TeamPanel
-                merchantName={merchant?.name ?? "seu estabelecimento"}
-                hasMinutes={(billing?.remainingMinutes ?? 0) > 0}
-                onSeePlans={() => setTab("plano")}
-              />
+              <TeamPanel merchantName={merchant?.name ?? "seu estabelecimento"} />
             ) : null}
 
             {tab === "vitrine" ? (
