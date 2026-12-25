@@ -7,6 +7,44 @@ import { PageIntro, SitePage } from "@/components/site/SiteShell";
 import { useI18n } from "@/lib/i18n";
 import { listMinutePackagesForCountry, startPackagePurchase } from "@/lib/billing.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { absoluteUrl } from "@/lib/content/registry";
+import { ORGANIZATION_ID } from "@/lib/seo/entity";
+
+const PRICING_JSON_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      url: absoluteUrl("/pricing"),
+      name: "Recarga de minutos — TouristTalk",
+      description:
+        "Pacotes pré-pagos de minutos de tradução em 27 idiomas por país e moeda. Sem assinatura e sem renovação automática; uso gratuito para turistas.",
+      isPartOf: { "@id": `${absoluteUrl("/")}#website` },
+      publisher: { "@id": ORGANIZATION_ID },
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: [
+        {
+          "@type": "Question",
+          name: "O TouristTalk cobra mensalidade ou assinatura?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Não. O TouristTalk opera exclusivamente com recarga pré-paga de minutos, sem mensalidade e sem renovação automática.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "O turista precisa pagar para usar o TouristTalk?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Não. O uso é 100% gratuito para turistas e visitantes estrangeiros, direto no navegador pelo QR Code, sem instalar aplicativo.",
+          },
+        },
+      ],
+    },
+  ],
+};
 
 export const Route = createFileRoute("/pricing")({
   head: () => ({
@@ -23,10 +61,17 @@ export const Route = createFileRoute("/pricing")({
         content:
           "Compre minutos de tradução quando precisar, em Pix ou cartão. Sem mensalidade.",
       },
+      { property: "og:url", content: absoluteUrl("/pricing") },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
-    links: [{ rel: "canonical", href: "https://touristtalk.com.br/pricing" }],
+    links: [{ rel: "canonical", href: absoluteUrl("/pricing") }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify(PRICING_JSON_LD),
+      },
+    ],
   }),
   component: Pricing,
 });
@@ -48,11 +93,10 @@ function Pricing() {
       if (region && (COUNTRIES as readonly string[]).includes(region)) return setCountry(region);
     }
     const base = (langs[0] ?? "pt").slice(0, 2).toLowerCase();
-    const map: Record<string, string> = { pt: "BR", en: "US", es: "ES", fr: "FR", it: "IT", de: "DE" };
+    const map: Record<string, string> = { pt: "BR", en: "US", es: "ES", fr: "FR", it: "IT", de: "DE", zh: "US", ja: "US" };
     setCountry(map[base] ?? "US");
   }, []);
   const fetchPackages = useServerFn(listMinutePackagesForCountry);
-  const pt = locale.startsWith("pt");
 
   const { data, isLoading } = useQuery({
     queryKey: ["public-packages", country],
@@ -80,9 +124,9 @@ function Pricing() {
         window.location.href = r.checkoutUrl;
         return;
       }
-      setBuyError(r.success ? "Não foi possível abrir o pagamento." : r.userMessage);
+      setBuyError(r.success ? t("pricing.checkoutError") : r.userMessage);
     } catch {
-      setBuyError("Não foi possível abrir o pagamento. Tente novamente.");
+      setBuyError(t("pricing.checkoutErrorRetry"));
     }
     setBuying(null);
   };
@@ -101,21 +145,15 @@ function Pricing() {
   return (
     <SitePage>
       <PageIntro
-        title={pt ? "Recarga de minutos" : "Minute top-ups"}
-        subtitle={
-          pt
-            ? "Você compra minutos de tradução quando precisar. Sem assinatura, sem mensalidade e sem renovação automática. Preço na sua moeda, pague com Pix, cartão, Apple Pay ou Google Pay."
-            : "Buy translation minutes whenever you need them. No subscription, no monthly fee, no auto-renewal. Prices in your currency; pay by card, Apple Pay or Google Pay."
-        }
+        title={t("pricing.pageTitle")}
+        subtitle={t("pricing.pageSubtitle")}
       />
 
       <TouristFreeDemo surface="pricing" />
 
       <section className="mx-auto max-w-5xl px-5 py-12">
         <p className="mb-6 rounded-lg border border-primary/30 bg-primary/10 p-4 text-center text-sm font-medium text-foreground">
-          {pt
-            ? "Cadastro grátis, sem cartão. O QR Code do seu comércio e o intérprete de bolso são liberados ao ativar um pacote de minutos abaixo — tabela oficial única, sem assinatura."
-            : "Free sign-up, no card required. Your business QR Code and pocket interpreter are unlocked when you activate a minute package below — one unified table, no subscription."}
+          {t("pricing.freeBanner")}
         </p>
         <label className="flex flex-wrap items-center gap-3 text-sm">
           <span className="text-muted-foreground">{t("pricing.country")}</span>
@@ -152,13 +190,13 @@ function Pricing() {
               </p>
               <ul className="grid gap-1.5 text-sm text-muted-foreground">
                 <li>
-                  {pkg.minutes} {pt ? "minutos de tradução" : "translation minutes"}
+                  {pkg.minutes} {t("pricing.translationMinutes")}
                 </li>
                 <li>
                   {money(pkg.amountCents / pkg.minutes, pkg.currency, locale)}{" "}
-                  {pt ? "por minuto" : "per minute"}
+                  {t("pricing.perMinute")}
                 </li>
-                <li>{pt ? "Pagamento único" : "One-time payment"}</li>
+                <li>{t("pricing.oneTime")}</li>
               </ul>
               <button
                 type="button"
@@ -166,7 +204,7 @@ function Pricing() {
                 onClick={() => void buy(pkg.code)}
                 className="btn-base btn-primary mt-auto w-full disabled:opacity-60"
               >
-                {buying === pkg.code ? (pt ? "Abrindo pagamento…" : "Opening checkout…") : t("pricing.cta")}
+                {buying === pkg.code ? t("pricing.openingCheckout") : t("pricing.cta")}
               </button>
             </article>
           ))}

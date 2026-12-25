@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, Globe } from "lucide-react";
 import { SITE_LOCALES, useI18n } from "@/lib/i18n";
 import { NICHES } from "@/lib/niches";
 import { track } from "@/lib/analytics";
@@ -20,40 +21,96 @@ const NICHE_EN: Record<string, string> = {
 };
 
 function LocaleSwitch() {
-  const { locale, setLocale } = useI18n();
+  const { locale, setLocale, t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const current = SITE_LOCALES.find((l) => l.code === locale) ?? SITE_LOCALES[0];
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
   return (
-    <div className="flex items-center gap-1" role="group" aria-label="Language">
-      {SITE_LOCALES.map((l) => (
-        <button
-          key={l.code}
-          type="button"
-          onClick={() => setLocale(l.code)}
-          aria-pressed={locale === l.code}
-          className={`rounded-full px-2.5 py-1 text-sm transition-colors ${
-            locale === l.code
-              ? "bg-primary text-primary-foreground"
-              : "text-muted-foreground hover:bg-muted"
-          }`}
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={`${t("nav.language")}: ${current.label}`}
+        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
+      >
+        <Globe className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+        <span aria-hidden="true">{current.flag}</span>
+        <span>{current.short}</span>
+        <ChevronDown
+          className={`h-3.5 w-3.5 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`}
+          aria-hidden="true"
+        />
+      </button>
+
+      {open && (
+        <ul
+          role="listbox"
+          aria-label={t("nav.language")}
+          className="absolute right-0 mt-2 w-44 overflow-hidden rounded-xl border border-border bg-background p-1 shadow-xl z-50"
         >
-          <span aria-hidden="true">{l.flag}</span>
-          <span className="sr-only">{l.label}</span>
-        </button>
-      ))}
+          {SITE_LOCALES.map((l) => {
+            const active = locale === l.code;
+            return (
+              <li key={l.code} role="option" aria-selected={active}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLocale(l.code);
+                    setOpen(false);
+                  }}
+                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors ${
+                    active
+                      ? "bg-primary text-primary-foreground font-semibold"
+                      : "text-foreground hover:bg-muted"
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <span aria-hidden="true">{l.flag}</span>
+                    <span>{l.label}</span>
+                  </span>
+                  <span className={`text-[11px] ${active ? "text-primary-foreground/80" : "text-muted-foreground"}`}>
+                    {l.short}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }
 
 export function SiteHeader() {
-  const { t, tx } = useI18n();
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const { authenticated } = useSessionHome();
 
   const links = [
-    { to: "/airbnb", label: tx("Airbnb", "Airbnb") },
-    { to: "/hoteis", label: tx("Hotéis", "Hotels") },
-    { to: "/solucoes", label: tx("Segmentos", "Industries") },
+    { to: "/airbnb", label: t("nav.airbnb") },
+    { to: "/hoteis", label: t("nav.hotels") },
+    { to: "/solucoes", label: t("nav.industries") },
     { to: "/how-it-works", label: t("nav.how") },
-    { to: "/vitrine", label: tx("Vitrine", "Directory") },
+    { to: "/vitrine", label: t("nav.directory") },
     { to: "/pricing", label: t("nav.pricing") },
   ] as const;
 
@@ -61,7 +118,7 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border/70 bg-background/90 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3">
-        <Link to="/" className="flex items-center gap-2.5 font-display text-lg font-extrabold tracking-tight">
+        <Link to="/" className="flex shrink-0 items-center gap-2.5 font-display text-lg font-extrabold tracking-tight">
           <span className="brand-gradient inline-flex h-8 w-8 items-center justify-center rounded-xl text-sm text-primary-foreground shadow-sm">
             TT
           </span>
@@ -70,41 +127,41 @@ export function SiteHeader() {
               Tourist<span className="text-primary">Talk</span>
             </span>
             <span className="text-[10px] font-semibold tracking-wide text-muted-foreground">
-              {tx("27 Idiomas · Ecossistema ID Guardian", "27 Languages · ID Guardian Ecosystem")}
+              {t("nav.tagline")}
             </span>
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-6 md:flex" aria-label="Main">
+        <nav className="hidden items-center gap-5 md:flex" aria-label="Main">
           {links.map((l) => (
             <Link
               key={l.to}
               to={l.to}
-              className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-              activeProps={{ className: "text-sm font-semibold text-foreground" }}
+              className="whitespace-nowrap text-sm text-muted-foreground transition-colors hover:text-foreground"
+              activeProps={{ className: "whitespace-nowrap text-sm font-semibold text-foreground" }}
             >
               {l.label}
             </Link>
           ))}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <InstallButton
             surface="header"
-            label={tx("Instalar app", "Install app")}
-            className="btn-base btn-secondary hidden px-3 py-2 text-sm lg:inline-flex"
+            label={t("nav.installApp")}
+            className="btn-base btn-secondary hidden whitespace-nowrap px-3 py-2 text-sm lg:inline-flex"
           />
           <LocaleSwitch />
           {authenticated ? (
-            <Link to="/app" className="btn-base btn-primary hidden px-4 py-2 text-sm sm:inline-flex">
-              {tx("Meu painel", "My dashboard")}
+            <Link to="/app" className="btn-base btn-primary hidden whitespace-nowrap px-4 py-2 text-sm sm:inline-flex">
+              {t("nav.dashboard")}
             </Link>
           ) : (
             <>
-              <Link to="/auth" className="hidden text-sm font-medium sm:inline-flex">
+              <Link to="/auth" className="hidden whitespace-nowrap text-sm font-medium sm:inline-flex">
                 {t("nav.login")}
               </Link>
-              <Link to="/auth" className="btn-base btn-primary hidden px-4 py-2 text-sm md:inline-flex">
+              <Link to="/auth" className="btn-base btn-primary hidden whitespace-nowrap px-4 py-2 text-sm md:inline-flex">
                 {t("nav.cta")}
               </Link>
             </>
@@ -137,11 +194,11 @@ export function SiteHeader() {
                 onClick={() => setOpen(false)}
                 className="btn-base btn-primary w-full"
               >
-                {authenticated ? tx("Meu painel", "My dashboard") : t("nav.cta")}
+                {authenticated ? t("nav.dashboard") : t("nav.cta")}
               </Link>
             </li>
             <li>
-              <InstallButton surface="mobile_menu" label={tx("Instalar o app", "Install the app")} className="btn-base btn-secondary w-full" />
+              <InstallButton surface="mobile_menu" label={t("nav.installAppMobile")} className="btn-base btn-secondary w-full" />
             </li>
           </ul>
         </nav>
@@ -283,7 +340,7 @@ export function SiteFooter() {
 }
 
 export function SitePage({ children }: { children: ReactNode }) {
-  const { tx } = useI18n();
+  const { t } = useI18n();
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <SiteHeader />
@@ -297,7 +354,7 @@ export function SitePage({ children }: { children: ReactNode }) {
             onClick={reset}
             className="fixed bottom-5 right-5 z-50 rounded-full border border-border bg-background px-4 py-3 text-sm shadow-lg"
           >
-            {tx("Reabrir assistente", "Reopen assistant")}
+            {t("assistant.reopen")}
           </button>
         )}
       >
