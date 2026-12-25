@@ -12,6 +12,7 @@ import {
   type AttendantStatus,
 } from "@/lib/attendant.functions";
 import { TranslationSession } from "@/components/TranslationSession";
+import { PagCarGuideWidget } from "@/components/guide/PagCarGuideWidget";
 import { getLanguage } from "@/lib/languages";
 
 export const Route = createFileRoute("/_authenticated/atendimento")({
@@ -239,6 +240,7 @@ function AtendimentoPage() {
           )}
         </section>
       </div>
+      <PagCarGuideWidget nativeLanguage="pt-BR" />
     </main>
   );
 }
