@@ -88,12 +88,35 @@ function parseCookies(cookieHeader: string | null): Record<string, string> {
   return out;
 }
 
+async function idGuardianFetch(input: string, init?: RequestInit, env?: unknown): Promise<Response> {
+  const bound =
+    env && typeof env === "object"
+      ? (env as Record<string, { fetch?: typeof fetch }>).ID_GUARDIAN
+      : undefined;
+  if (bound && typeof bound.fetch === "function") {
+    return bound.fetch(input, init);
+  }
+  try {
+    const cfMod = (await import(/* @vite-ignore */ "cloudflare:workers").catch(() => null)) as {
+      env?: Record<string, { fetch?: typeof fetch }>;
+    } | null;
+    const svc = cfMod?.env?.ID_GUARDIAN;
+    if (svc && typeof svc.fetch === "function") {
+      return await svc.fetch(input, init);
+    }
+  } catch {
+    /* fallback HTTP padrão fora do runtime Workers */
+  }
+  return fetch(input, init);
+}
+
 async function verifyIdTokenEs256(
   idToken: string,
   jwksUrl: string,
   expectedIssuer: string,
   expectedClientId: string,
   expectedNonce: string,
+  env?: unknown,
 ): Promise<Record<string, unknown>> {
   const parts = idToken.split(".");
   if (parts.length !== 3) throw new Error("id_token malformado.");
@@ -101,7 +124,7 @@ async function verifyIdTokenEs256(
   const header = JSON.parse(new TextDecoder().decode(fromBase64Url(headerB64!))) as { alg?: string; kid?: string };
   if (header.alg !== "ES256") throw new Error(`Algoritmo JWT não suportado: ${header.alg}`);
 
-  const jwksResp = await fetch(jwksUrl, { headers: { Accept: "application/json" } });
+  const jwksResp = await idGuardianFetch(jwksUrl, { headers: { Accept: "application/json" } }, env);
   if (!jwksResp.ok) throw new Error(`Falha ao consultar JWKS (${jwksResp.status}).`);
   const jwks = (await jwksResp.json()) as { keys?: Array<JsonWebKey & { kid?: string; alg?: string }> };
   const jwk = (jwks.keys || []).find((k) => !header.kid || k.kid === header.kid);
@@ -240,18 +263,22 @@ export async function handleIdGuardianSsoRequest(request: Request, env?: unknown
     }
 
     try {
-      const tokenResp = await fetch(`${cfg.issuer}/api/v1/oauth/token`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({
-          grant_type: "authorization_code",
-          client_id: cfg.clientId,
-          client_secret: cfg.clientSecret,
-          code,
-          redirect_uri: cfg.redirectUri,
-          code_verifier: saved.codeVerifier,
-        }),
-      });
+      const tokenResp = await idGuardianFetch(
+        `${cfg.issuer}/api/v1/oauth/token`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({
+            grant_type: "authorization_code",
+            client_id: cfg.clientId,
+            client_secret: cfg.clientSecret,
+            code,
+            redirect_uri: cfg.redirectUri,
+            code_verifier: saved.codeVerifier,
+          }),
+        },
+        env,
+      );
       const tokenJson = (await tokenResp.json().catch(() => ({}))) as { id_token?: string; error?: string };
       if (!tokenResp.ok || !tokenJson.id_token) {
         return redirectToAuthError(url.origin, "token_exchange_failed");
@@ -263,6 +290,7 @@ export async function handleIdGuardianSsoRequest(request: Request, env?: unknown
         cfg.issuer,
         cfg.clientId,
         saved.nonce,
+        env,
       );
 
       const email = typeof claims["email"] === "string" ? claims["email"].trim().toLowerCase() : "";
