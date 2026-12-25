@@ -1,11 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-export type SiteLocale = "pt-BR" | "en";
+export type SiteLocale = "pt-BR" | "en" | "es" | "fr" | "it" | "de";
 
-/** Idiomas do site público. Arquitetura pronta para es/fr/de/it: basta adicionar o dicionário. */
-export const SITE_LOCALES: { code: SiteLocale; label: string; flag: string }[] = [
-  { code: "pt-BR", label: "Português", flag: "🇧🇷" },
-  { code: "en", label: "English", flag: "🇺🇸" },
+/** Idiomas da interface com detecção automática do idioma nativo do navegador. */
+export const SITE_LOCALES: { code: SiteLocale; label: string; flag: string; speechLang: string }[] = [
+  { code: "pt-BR", label: "Português", flag: "🇧🇷", speechLang: "pt-BR" },
+  { code: "en", label: "English", flag: "🇺🇸", speechLang: "en-US" },
+  { code: "es", label: "Español", flag: "🇪🇸", speechLang: "es-ES" },
+  { code: "fr", label: "Français", flag: "🇫🇷", speechLang: "fr-FR" },
+  { code: "it", label: "Italiano", flag: "🇮🇹", speechLang: "it-IT" },
+  { code: "de", label: "Deutsch", flag: "🇩🇪", speechLang: "de-DE" },
 ];
 
 const STORAGE_KEY = "tg.locale";
@@ -173,7 +177,271 @@ const en: Dict = {
   "page.terms.title": "Terms of service",
 };
 
-const DICTS: Record<SiteLocale, Dict> = { "pt-BR": pt, en };
+const es: Dict = {
+  "nav.how": "Cómo funciona",
+  "nav.business": "Para negocios",
+  "nav.travelers": "Para turistas",
+  "nav.pricing": "Planes",
+  "nav.login": "Entrar",
+  "nav.cta": "Crear cuenta gratis",
+  "hero.title": "Habla con cualquier persona. En cualquier idioma.",
+  "hero.subtitle": "Un simple código QR convierte tu negocio en un punto de atención multilingüe.",
+  "hero.ctaMerchant": "CREAR MI CÓDIGO QR",
+  "hero.ctaTourist": "SOY TURISTA",
+  "hero.badge": "Un código QR. Todos los idiomas.",
+  "pitch.title": "Tu negocio no necesita hablar todos los idiomas del mundo.",
+  "pitch.body": "Solo necesita ofrecer una forma para que tus clientes sean comprendidos.",
+  "demo.title": "Pruébalo ahora",
+  "demo.body": "Abre la demostración, elige un idioma y habla. Sin registro, sin costo.",
+  "demo.cta": "PROBAR AHORA",
+  "how.title": "Cómo funciona",
+  "how.1.t": "Crea tu código QR",
+  "how.1.d": "Registra tu negocio y genera el código en minutos.",
+  "how.2.t": "Colócalo en tu local",
+  "how.2.d": "Imprímelo y ponlo en la mesa, mostrador o recepción.",
+  "how.3.t": "El turista lo escanea",
+  "how.3.d": "Sin app, sin registro, sin tarjeta.",
+  "how.4.t": "El idioma se detecta solo",
+  "how.4.d": "El teléfono del visitante sugiere el idioma automáticamente.",
+  "how.5.t": "Cada persona habla su idioma",
+  "how.5.d": "Tú hablas el tuyo, el cliente habla el suyo.",
+  "how.6.t": "Traducción en tiempo real",
+  "how.6.d": "Voz traducida al instante, sin guardar audio ni transcripción.",
+  "segments.title": "Hecho para el turismo. Listo para cualquier negocio.",
+  "segments.list": "Hoteles|Restaurantes|Cafeterías|Quioscos|Playas|Alquiler de autos|Guías turísticos|Conductores|Excursiones|Museos|Eventos|Ferias|Tiendas|Servicios públicos|Información turística",
+  "traveler.title": "¿De viaje?",
+  "traveler.body": "No te preocupes por el idioma.",
+  "traveler.steps": "ESCANEA|HABLA|ESCUCHA",
+  "traveler.free": "Sin registro. Sin descarga obligatoria. Sin tarjeta. Sin costo.",
+  "merchant.title": "Transforma tu atención",
+  "merchant.steps": "Regístrate|Elige tu paquete|Paga|Crea tu QR|Imprime|Empieza a atender",
+  "merchant.cta": "EMPEZAR AHORA",
+  "pricing.title": "Planes",
+  "pricing.subtitle": "El comercio paga. El turista nunca paga.",
+  "pricing.perMonth": "/mes",
+  "pricing.minutes": "minutos por mes",
+  "pricing.daily": "minutos por día",
+  "pricing.session": "min por sesión",
+  "pricing.concurrent": "sesiones simultáneas",
+  "pricing.cta": "Comprar minutos",
+  "pricing.country": "País de facturación",
+  "pricing.loading": "Cargando planes…",
+  "pricing.empty": "Aún no hay planes disponibles para este país.",
+  "footer.product": "Producto",
+  "footer.company": "Empresa",
+  "footer.legal": "Legal",
+  "footer.rights": "Todos los derechos reservados.",
+  "footer.tagline": "Un código QR. Todos los idiomas.",
+  "banner.beta.message": "Seguimos mejorando. ¿Encontraste algo o tienes dudas? Escribe a",
+  "banner.beta.cta": "contato@pagcar.com.br",
+  "banner.beta.close": "Cerrar aviso",
+  "page.about.title": "Sobre TouristTalk",
+  "page.about.body": "TouristTalk es la plataforma de traducción en tiempo real de PagCar para atención presencial sin barreras de idioma.",
+  "page.contact.title": "Contacto",
+  "page.contact.body": "Habla con nuestro equipo. Respondemos en hasta 1 día hábil.",
+  "page.privacy.title": "Privacidad",
+  "page.terms.title": "Términos de uso",
+};
+
+const fr: Dict = {
+  "nav.how": "Comment ça marche",
+  "nav.business": "Pour les pros",
+  "nav.travelers": "Pour les voyageurs",
+  "nav.pricing": "Tarifs",
+  "nav.login": "Connexion",
+  "nav.cta": "Créer un compte gratuit",
+  "hero.title": "Parlez à tout le monde. Dans toutes les langues.",
+  "hero.subtitle": "Un simple QR Code transforme votre établissement en point d'accueil multilingue.",
+  "hero.ctaMerchant": "CRÉER MON QR CODE",
+  "hero.ctaTourist": "JE SUIS VOYAGEUR",
+  "hero.badge": "Un QR Code. Toutes les langues.",
+  "pitch.title": "Votre équipe n'a pas besoin de parler toutes les langues.",
+  "pitch.body": "Il suffit d'offrir un moyen simple pour comprendre chaque client.",
+  "demo.title": "Essayez maintenant",
+  "demo.body": "Ouvrez la démo, choisissez une langue et parlez. Sans inscription, sans frais.",
+  "demo.cta": "ESSAYER MAINTENANT",
+  "how.title": "Comment ça marche",
+  "how.1.t": "Créez votre QR Code",
+  "how.1.d": "Inscrivez votre établissement et générez le code en quelques minutes.",
+  "how.2.t": "Placez-le sur place",
+  "how.2.d": "Imprimez-le et posez-le sur la table, le comptoir ou la réception.",
+  "how.3.t": "Le voyageur scanne",
+  "how.3.d": "Sans app, sans inscription, sans carte.",
+  "how.4.t": "Langue détectée",
+  "how.4.d": "Le téléphone du visiteur propose automatiquement sa langue.",
+  "how.5.t": "Chacun parle sa langue",
+  "how.5.d": "Vous parlez la vôtre, il parle la sienne.",
+  "how.6.t": "Traduction en temps réel",
+  "how.6.d": "Voix traduite instantanément, sans enregistrement ni stockage.",
+  "segments.title": "Conçu pour le tourisme. Prêt pour tout commerce.",
+  "segments.list": "Hôtels|Restaurants|Cafés|Kiosques|Plages|Locations|Guides|Chauffeurs|Excursions|Musées|Événements|Salons|Boutiques|Services publics|Office de tourisme",
+  "traveler.title": "En voyage ?",
+  "traveler.body": "Ne vous souciez plus de la langue.",
+  "traveler.steps": "SCANNEZ|PARLEZ|ÉCOUTEZ",
+  "traveler.free": "Sans inscription. Sans téléchargement. Sans carte. Gratuit.",
+  "merchant.title": "Transformez votre accueil",
+  "merchant.steps": "Inscrivez-vous|Choisissez un pack|Payez|Créez votre QR|Imprimez|Accueillez",
+  "merchant.cta": "COMMENCER",
+  "pricing.title": "Tarifs",
+  "pricing.subtitle": "L'établissement paie. Le voyageur ne paie jamais.",
+  "pricing.perMonth": "/mois",
+  "pricing.minutes": "minutes par mois",
+  "pricing.daily": "minutes par jour",
+  "pricing.session": "min par session",
+  "pricing.concurrent": "sessions simultanées",
+  "pricing.cta": "Acheter des minutes",
+  "pricing.country": "Pays de facturation",
+  "pricing.loading": "Chargement des offres…",
+  "pricing.empty": "Aucune offre disponible pour ce pays pour le moment.",
+  "footer.product": "Produit",
+  "footer.company": "Entreprise",
+  "footer.legal": "Légal",
+  "footer.rights": "Tous droits réservés.",
+  "footer.tagline": "Un QR Code. Toutes les langues.",
+  "banner.beta.message": "Une question ou un retour ? Écrivez-nous à",
+  "banner.beta.cta": "contato@pagcar.com.br",
+  "banner.beta.close": "Fermer",
+  "page.about.title": "À propos de TouristTalk",
+  "page.about.body": "TouristTalk est la plateforme de traduction vocale en temps réel de PagCar.",
+  "page.contact.title": "Contact",
+  "page.contact.body": "Contactez notre équipe. Réponse sous 1 jour ouvré.",
+  "page.privacy.title": "Confidentialité",
+  "page.terms.title": "Conditions d'utilisation",
+};
+
+const it: Dict = {
+  "nav.how": "Come funziona",
+  "nav.business": "Per le aziende",
+  "nav.travelers": "Per i viaggiatori",
+  "nav.pricing": "Prezzi",
+  "nav.login": "Accedi",
+  "nav.cta": "Crea account gratis",
+  "hero.title": "Parla con chiunque. In qualsiasi lingua.",
+  "hero.subtitle": "Un semplice QR Code trasforma la tua attività in un punto di accoglienza multilingue.",
+  "hero.ctaMerchant": "CREA IL MIO QR CODE",
+  "hero.ctaTourist": "SONO UN VIAGGIATORE",
+  "hero.badge": "Un QR Code. Tutte le lingue.",
+  "pitch.title": "La tua attività non deve parlare tutte le lingue del mondo.",
+  "pitch.body": "Basta offrire un modo semplice per capire ogni cliente.",
+  "demo.title": "Provalo ora",
+  "demo.body": "Apri la demo, scegli una lingua e parla. Senza registrazione, senza costi.",
+  "demo.cta": "PROVA ORA",
+  "how.title": "Come funziona",
+  "how.1.t": "Crea il tuo QR Code",
+  "how.1.d": "Registra la tua attività e genera il codice in pochi minuti.",
+  "how.2.t": "Posizionalo nel locale",
+  "how.2.d": "Stampalo e mettilo sul tavolo, bancone o reception.",
+  "how.3.t": "Il turista scansiona",
+  "how.3.d": "Senza app, senza registrazione, senza carta.",
+  "how.4.t": "Lingua rilevata",
+  "how.4.d": "Il telefono del visitatore suggerisce automaticamente la lingua.",
+  "how.5.t": "Ognuno parla la propria lingua",
+  "how.5.d": "Tu parli la tua, l'ospite parla la sua.",
+  "how.6.t": "Traduzione in tempo reale",
+  "how.6.d": "Voce tradotta all'istante, senza salvare audio o trascrizioni.",
+  "segments.title": "Pensato per il turismo. Pronto per ogni attività.",
+  "segments.list": "Hotel|Ristoranti|Bar|Chioschi|Spiagge|Noleggi|Guide|Autisti|Escursioni|Musei|Eventi|Fiere|Negozi|Servizi pubblici|Info turistiche",
+  "traveler.title": "In viaggio?",
+  "traveler.body": "Non preoccuparti della lingua.",
+  "traveler.steps": "SCANSIONA|PARLA|ASCOLTA",
+  "traveler.free": "Senza registrazione. Senza download. Senza carta. Gratis.",
+  "merchant.title": "Trasforma l'accoglienza",
+  "merchant.steps": "Registrati|Scegli il pacchetto|Paga|Crea il QR|Stampa|Inizia",
+  "merchant.cta": "INIZIA ORA",
+  "pricing.title": "Prezzi",
+  "pricing.subtitle": "Paga l'attività. Il turista non paga mai.",
+  "pricing.perMonth": "/mese",
+  "pricing.minutes": "minuti al mese",
+  "pricing.daily": "minuti al giorno",
+  "pricing.session": "min per sessione",
+  "pricing.concurrent": "sessioni simultanee",
+  "pricing.cta": "Acquista minuti",
+  "pricing.country": "Paese di fatturazione",
+  "pricing.loading": "Caricamento piani…",
+  "pricing.empty": "Nessun piano disponibile per questo paese.",
+  "footer.product": "Prodotto",
+  "footer.company": "Azienda",
+  "footer.legal": "Legale",
+  "footer.rights": "Tutti i diritti riservati.",
+  "footer.tagline": "Un QR Code. Tutte le lingue.",
+  "banner.beta.message": "Domande o feedback? Scrivici a",
+  "banner.beta.cta": "contato@pagcar.com.br",
+  "banner.beta.close": "Chiudi",
+  "page.about.title": "Chi siamo",
+  "page.about.body": "TouristTalk è la piattaforma di traduzione vocale in tempo reale di PagCar.",
+  "page.contact.title": "Contatti",
+  "page.contact.body": "Contatta il nostro team. Rispondiamo entro 1 giorno lavorativo.",
+  "page.privacy.title": "Privacy",
+  "page.terms.title": "Termini di utilizzo",
+};
+
+const de: Dict = {
+  "nav.how": "So funktioniert's",
+  "nav.business": "Für Unternehmen",
+  "nav.travelers": "Für Reisende",
+  "nav.pricing": "Preise",
+  "nav.login": "Anmelden",
+  "nav.cta": "Kostenloses Konto",
+  "hero.title": "Sprechen Sie mit jedem. In jeder Sprache.",
+  "hero.subtitle": "Ein einfacher QR-Code macht Ihr Geschäft zu einem mehrsprachigen Servicepunkt.",
+  "hero.ctaMerchant": "MEINEN QR-CODE ERSTELLEN",
+  "hero.ctaTourist": "ICH BIN REISENDER",
+  "hero.badge": "Ein QR-Code. Alle Sprachen.",
+  "pitch.title": "Ihr Team muss nicht jede Sprache der Welt sprechen.",
+  "pitch.body": "Es reicht ein einfacher Weg, damit jeder Gast verstanden wird.",
+  "demo.title": "Jetzt testen",
+  "demo.body": "Demo öffnen, Sprache wählen und sprechen. Ohne Anmeldung, kostenlos.",
+  "demo.cta": "JETZT TESTEN",
+  "how.title": "So funktioniert's",
+  "how.1.t": "QR-Code erstellen",
+  "how.1.d": "Geschäft anlegen und Code in wenigen Minuten erzeugen.",
+  "how.2.t": "Vor Ort platzieren",
+  "how.2.d": "Ausdrucken und an Tisch, Theke oder Rezeption aufstellen.",
+  "how.3.t": "Gast scannt den Code",
+  "how.3.d": "Keine App, keine Anmeldung, keine Karte.",
+  "how.4.t": "Sprache wird erkannt",
+  "how.4.d": "Das Smartphone des Gastes schlägt automatisch seine Sprache vor.",
+  "how.5.t": "Jeder spricht seine Sprache",
+  "how.5.d": "Sie sprechen Ihre, der Gast spricht seine.",
+  "how.6.t": "Echtzeit-Übersetzung",
+  "how.6.d": "Sofortige Sprachübersetzung ohne Speicherung von Audio oder Text.",
+  "segments.title": "Für den Tourismus gemacht. Bereit für jedes Geschäft.",
+  "segments.list": "Hotels|Restaurants|Cafés|Kioske|Strände|Autovermietung|Reiseführer|Fahrer|Ausflüge|Museen|Events|Messen|Geschäfte|Öffentliche Dienste|Touristeninfo",
+  "traveler.title": "Auf Reisen?",
+  "traveler.body": "Keine Sorge wegen der Sprache.",
+  "traveler.steps": "SCANNEN|SPRECHEN|HÖREN",
+  "traveler.free": "Ohne Anmeldung. Ohne App-Download. Ohne Karte. Kostenlos.",
+  "merchant.title": "Service neu gedacht",
+  "merchant.steps": "Anmelden|Paket wählen|Bezahlen|QR erstellen|Drucken|Starten",
+  "merchant.cta": "JETZT STARTEN",
+  "pricing.title": "Preise",
+  "pricing.subtitle": "Das Geschäft zahlt. Reisende zahlen nie.",
+  "pricing.perMonth": "/Monat",
+  "pricing.minutes": "Minuten pro Monat",
+  "pricing.daily": "Minuten pro Tag",
+  "pricing.session": "Min pro Sitzung",
+  "pricing.concurrent": "gleichzeitige Sitzungen",
+  "pricing.cta": "Minuten kaufen",
+  "pricing.country": "Abrechnungsland",
+  "pricing.loading": "Pakete werden geladen…",
+  "pricing.empty": "Noch keine Pakete für dieses Land verfügbar.",
+  "footer.product": "Produkt",
+  "footer.company": "Unternehmen",
+  "footer.legal": "Rechtliches",
+  "footer.rights": "Alle Rechte vorbehalten.",
+  "footer.tagline": "Ein QR-Code. Alle Sprachen.",
+  "banner.beta.message": "Fragen oder Feedback? Schreiben Sie an",
+  "banner.beta.cta": "contato@pagcar.com.br",
+  "banner.beta.close": "Schließen",
+  "page.about.title": "Über TouristTalk",
+  "page.about.body": "TouristTalk ist die Echtzeit-Sprachübersetzungsplattform von PagCar.",
+  "page.contact.title": "Kontakt",
+  "page.contact.body": "Schreiben Sie unserem Team. Antwort innerhalb eines Werktags.",
+  "page.privacy.title": "Datenschutz",
+  "page.terms.title": "Nutzungsbedingungen",
+};
+
+const DICTS: Record<SiteLocale, Dict> = { "pt-BR": pt, en, es, fr, it, de };
 
 export function detectLocale(): SiteLocale {
   if (typeof navigator === "undefined") return "pt-BR";
@@ -181,6 +449,10 @@ export function detectLocale(): SiteLocale {
   for (const raw of langs) {
     const l = (raw || "").toLowerCase();
     if (l.startsWith("pt")) return "pt-BR";
+    if (l.startsWith("es")) return "es";
+    if (l.startsWith("fr")) return "fr";
+    if (l.startsWith("it")) return "it";
+    if (l.startsWith("de")) return "de";
     if (l.startsWith("en")) return "en";
   }
   return "en";
@@ -188,11 +460,14 @@ export function detectLocale(): SiteLocale {
 
 interface I18nValue {
   locale: SiteLocale;
+  speechLang: string;
   setLocale: (l: SiteLocale) => void;
   t: (key: string) => string;
   list: (key: string) => string[];
-  /** Texto inline bilíngue: devolve `en` quando o site está em inglês. */
+  /** Texto inline: devolve `pt` para pt-BR e `en` para os demais idiomas (compatível com telas existentes). */
   tx: (pt: string, en: string) => string;
+  /** Texto inline multi-idioma com fallback automático para inglês e português. */
+  txMap: (map: Partial<Record<SiteLocale, string>> & { "pt-BR": string; en: string }) => string;
 }
 
 const I18nContext = createContext<I18nValue | null>(null);
@@ -222,13 +497,16 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<I18nValue>(() => {
     const dict = DICTS[locale] ?? pt;
-    const t = (key: string) => dict[key] ?? DICTS["pt-BR"][key] ?? key;
+    const t = (key: string) => dict[key] ?? DICTS["en"][key] ?? DICTS["pt-BR"][key] ?? key;
+    const speechLang = SITE_LOCALES.find((x) => x.code === locale)?.speechLang ?? "pt-BR";
     return {
       locale,
+      speechLang,
       setLocale,
       t,
       list: (key: string) => t(key).split("|"),
-      tx: (ptText: string, enText: string) => (locale === "en" ? enText : ptText),
+      tx: (ptText: string, enText: string) => (locale === "pt-BR" ? ptText : enText),
+      txMap: (map) => map[locale] ?? map.en ?? map["pt-BR"],
     };
   }, [locale, setLocale]);
 
