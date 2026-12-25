@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { useI18n } from "@/lib/i18n";
 import {
   DEFAULT_GUIDE_STATE,
   QUICK_HELP_ITEMS,
@@ -22,11 +23,13 @@ export interface PagCarGuideWidgetProps {
 }
 
 export function PagCarGuideWidget({
-  nativeLanguage = "pt-BR",
+  nativeLanguage,
   onSelectTab,
   showInlineCard = false,
 }: PagCarGuideWidgetProps) {
   const navigate = useNavigate();
+  const { speechLang, tx } = useI18n();
+  const effectiveLang = nativeLanguage || speechLang || "pt-BR";
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"journeys" | "help">("journeys");
   const [activeJourneyId, setActiveJourneyId] = useState<string | null>(null);
@@ -53,7 +56,7 @@ export function PagCarGuideWidget({
       return;
     }
     if (state.autoSpeak && voiceAvailable) {
-      speakGuideText(activeStep.voiceText, nativeLanguage, {
+      speakGuideText(activeStep.voiceText, effectiveLang, {
         onStart: () => setSpeaking(true),
         onEnd: () => setSpeaking(false),
         onError: () => setSpeaking(false),
@@ -62,7 +65,7 @@ export function PagCarGuideWidget({
       stopGuideVoice();
       setSpeaking(false);
     }
-  }, [open, mode, activeStep?.id, state.autoSpeak, voiceAvailable, nativeLanguage]);
+  }, [open, mode, activeStep?.id, state.autoSpeak, voiceAvailable, effectiveLang]);
 
   function updateState(next: GuideProgressState) {
     setState(next);
@@ -98,7 +101,7 @@ export function PagCarGuideWidget({
       setSpeaking(false);
       return;
     }
-    speakGuideText(text, nativeLanguage, {
+    speakGuideText(text, effectiveLang, {
       onStart: () => setSpeaking(true),
       onEnd: () => setSpeaking(false),
       onError: () => setSpeaking(false),
@@ -142,10 +145,16 @@ export function PagCarGuideWidget({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-xs font-bold uppercase tracking-widest text-primary">
-                PagCar Guia · Tutorial interativo {voiceAvailable ? "com voz" : ""}
+                {tx(
+                  `PagCar Guia · Tutorial interativo ${voiceAvailable ? "com voz" : ""}`,
+                  `PagCar Guide · Interactive tutorial ${voiceAvailable ? "with voice" : ""}`,
+                )}
               </p>
               <p className="mt-1 text-sm font-semibold text-foreground">
-                Aprenda passo a passo a configurar seu QR Code, Vitrine e Atendimento ({completedCount}/{totalJourneys} concluídas).
+                {tx(
+                  `Aprenda passo a passo a configurar seu QR Code, Vitrine e Atendimento (${completedCount}/${totalJourneys} concluídas).`,
+                  `Learn step by step how to set up your QR Code, Directory and Service (${completedCount}/${totalJourneys} completed).`,
+                )}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -154,19 +163,22 @@ export function PagCarGuideWidget({
                 onClick={() => startJourney("conhecendo")}
                 className="btn-base btn-primary px-4 py-2 text-xs"
               >
-                {voiceAvailable ? "🔊 Iniciar Guia com Voz" : "▶ Iniciar Guia"}
+                {voiceAvailable ? tx("🔊 Iniciar Guia com Voz", "🔊 Start Voice Guide") : tx("▶ Iniciar Guia", "▶ Start Guide")}
               </button>
               <button
                 type="button"
                 onClick={openHelp}
                 className="btn-base btn-secondary px-4 py-2 text-xs"
               >
-                ? Ajuda rápida
+                {tx("? Ajuda rápida", "? Quick help")}
               </button>
             </div>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            Para o turista é sempre grátis. Você só usa minutos quando atende. A voz do guia é gratuita e não consome minutos.
+            {tx(
+              "Para o turista é sempre grátis. Você só usa minutos quando atende. A voz do guia é gratuita e não consome minutos.",
+              "Always free for travelers. You only use minutes when serving. Voice guidance is free and uses zero minutes.",
+            )}
           </p>
         </div>
       ) : null}
@@ -181,7 +193,7 @@ export function PagCarGuideWidget({
         aria-label="Abrir PagCar Guia e Ajuda do TouristTalk"
         className="btn-base btn-primary fixed bottom-5 right-5 z-40 rounded-full px-4 py-3 text-xs font-bold shadow-lg print:hidden"
       >
-        {voiceAvailable ? "🔊 Guia & Ajuda" : "? Guia & Ajuda"}
+        {voiceAvailable ? tx("🔊 Guia & Ajuda", "🔊 Guide & Help") : tx("? Guia & Ajuda", "? Guide & Help")}
       </button>
 
       {open ? (
@@ -241,7 +253,7 @@ export function PagCarGuideWidget({
                     checked={state.autoSpeak}
                     onChange={(e) => updateState({ ...state, autoSpeak: e.target.checked })}
                   />
-                  Voz automática ({nativeLanguage})
+                  {tx(`Voz automática (${effectiveLang})`, `Auto voice (${effectiveLang})`)}
                 </label>
               ) : null}
             </div>
@@ -308,7 +320,7 @@ export function PagCarGuideWidget({
                           onClick={() => toggleSpeak(activeStep.voiceText)}
                           className="btn-base btn-secondary px-3 py-2 text-xs"
                         >
-                          {speaking ? "⏹ Parar narração" : `🔊 Ouvir em ${nativeLanguage}`}
+                          {speaking ? tx("⏹ Parar narração", "⏹ Stop voice") : tx(`🔊 Ouvir em ${effectiveLang}`, `🔊 Listen in ${effectiveLang}`)}
                         </button>
                       ) : null}
                       {activeStep.actionLabel ? (
