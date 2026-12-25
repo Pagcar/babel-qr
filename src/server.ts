@@ -11,49 +11,64 @@ const GENERIC_CRAWLER_RE = /bot|crawler|spider|headless|uptime|monitor|pingdom|c
 const PRIVATE_PATH_PREFIXES = ["/admin", "/painel", "/atendimento", "/app", "/inicio", "/auth", "/reset-password"];
 
 /** Registra visita de robô de IA/buscador ou visita humana pública (só país ISO e rota curta). Nunca bloqueia a resposta. */
-function trackTraffic(request: Request, ctx: unknown) {
+function trackTraffic(request: Request, ctx: unknown): Promise<void> | null {
   try {
-    if (request.method !== "GET") return;
+    if (request.method !== "GET") return null;
     const url = new URL(request.url);
-    if (url.hostname !== CANONICAL_HOST || !isTrackablePath(url.pathname)) return;
+    if (url.hostname !== CANONICAL_HOST || !isTrackablePath(url.pathname)) return null;
     const ua = request.headers.get("user-agent") ?? "";
     const bot = detectAiBot(ua);
     const country = (request.headers.get("cf-ipcountry") ?? "XX").toUpperCase();
     const safeCountry = /^[A-Z]{2}$/.test(country) ? country : "XX";
 
+    const schedule = (task: Promise<void>): Promise<void> | null => {
+      const waitUntil = (ctx as { waitUntil?: (p: Promise<unknown>) => void } | undefined)?.waitUntil;
+      if (typeof waitUntil === "function") {
+        waitUntil.call(ctx, task);
+        return null;
+      }
+      return task;
+    };
+
     if (bot) {
       const task = (async () => {
         const { supabaseAdmin } = await import("./integrations/supabase/client.server");
-        await supabaseAdmin.from("activity_events").insert({
+        const { error } = await supabaseAdmin.from("activity_events").insert({
           kind: "ai_bot",
           country: safeCountry,
           action: bot.slice(0, 16),
           from_language: url.pathname.slice(0, 16),
         });
-      })().catch(() => {});
-      (ctx as { waitUntil?: (p: Promise<unknown>) => void })?.waitUntil?.(task);
-      return;
+        if (error) console.error("[trackTraffic]", error.message);
+      })().catch((err) => {
+        console.error("[trackTraffic]", err instanceof Error ? err.message : String(err));
+      });
+      return schedule(task);
     }
 
     // Visitas humanas: só navegação real de documento HTML em páginas públicas.
-    if (!ua || GENERIC_CRAWLER_RE.test(ua)) return;
+    if (!ua || GENERIC_CRAWLER_RE.test(ua)) return null;
     const accept = request.headers.get("accept") ?? "";
     const dest = request.headers.get("sec-fetch-dest") ?? "";
-    if (!accept.includes("text/html") || (dest && dest !== "document")) return;
-    if (PRIVATE_PATH_PREFIXES.some((p) => url.pathname === p || url.pathname.startsWith(`${p}/`))) return;
+    if (!accept.includes("text/html") || (dest && dest !== "document")) return null;
+    if (PRIVATE_PATH_PREFIXES.some((p) => url.pathname === p || url.pathname.startsWith(`${p}/`))) return null;
 
     const pagePath = normalizePagePath(url.pathname);
     const task = (async () => {
       const { supabaseAdmin } = await import("./integrations/supabase/client.server");
-      await supabaseAdmin.from("activity_events").insert({
+      const { error } = await supabaseAdmin.from("activity_events").insert({
         kind: "page_view",
         country: safeCountry,
         action: pagePath,
       });
-    })().catch(() => {});
-    (ctx as { waitUntil?: (p: Promise<unknown>) => void })?.waitUntil?.(task);
-  } catch {
-    /* métrica nunca quebra o site */
+      if (error) console.error("[trackTraffic]", error.message);
+    })().catch((err) => {
+      console.error("[trackTraffic]", err instanceof Error ? err.message : String(err));
+    });
+    return schedule(task);
+  } catch (err) {
+    console.error("[trackTraffic]", err instanceof Error ? err.message : String(err));
+    return null;
   }
 }
 
@@ -170,9 +185,12 @@ export default {
       if (ssoResp) return applySecurityHeaders(ssoResp);
       const partnerResp = await handleTouristTalkPartnerApiRequest(request, env);
       if (partnerResp) return applySecurityHeaders(partnerResp);
-      trackTraffic(request, ctx);
+      const trafficTask = trackTraffic(request, ctx);
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
+      if (trafficTask) {
+        await Promise.race([trafficTask, new Promise<void>((r) => setTimeout(r, 800))]);
+      }
       return applySecurityHeaders(
         applyIndexingHeaders(request, await normalizeCatastrophicSsrResponse(response)),
       );
