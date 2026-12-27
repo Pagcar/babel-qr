@@ -213,7 +213,7 @@ const PAGCAR_SERVICES = [
   { pt: "Caixinha PagCar", en: "Caixinha PagCar (tips)", url: "https://caixinha.pagcar.com.br/" },
   { pt: "Vaquinha Online Pix", en: "Vaquinha Online Pix (crowdfunding)", url: "https://vaquinhaonlinepix.com.br/" },
   { pt: "Escala 5x2 Comércio", en: "Escala 5x2 (work schedules)", url: "https://escala5x2comercio.com.br/" },
-  { pt: "Vitrine de Veículos PagCar", en: "PagCar Vehicle Showcase", url: "https://www.vitrine-de-veiculos-pagcar.com.br/" },
+  { pt: "Vitrine de Veículos PagCar", en: "PagCar Vehicle Showcase", url: "https://veiculos.pagcar.com.br/" },
 ];
 
 export function SiteFooter() {
