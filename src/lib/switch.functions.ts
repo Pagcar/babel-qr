@@ -79,7 +79,7 @@ async function translateExtraLanguages(
       }
     }
 
-    const cleaned = raw.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+    const cleaned = raw.replace(/^```json\s*/i, "").replace(/```$/, "").trim();
     const parsed = JSON.parse(cleaned) as Record<string, unknown>;
     for (const item of extras) {
       const val = parsed[item.code];
@@ -92,6 +92,24 @@ async function translateExtraLanguages(
   }
   return out;
 }
+
+/** Consulta somente leitura do saldo real na carteira única para exibir trava prévia no /switch. */
+export const getSwitchWalletStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { loadAccountMode } = await import("./core/account/mode.server");
+    const { getWallet } = await import("./core/credits/credits.server");
+    const account = await loadAccountMode(context.supabase, context.userId);
+    const wallet = await getWallet(supabaseAdmin, {
+      userId: context.userId,
+      merchantId: account.merchantId,
+    });
+    return {
+      remainingSeconds: wallet.remainingSeconds,
+      remainingMinutes: Math.ceil(wallet.remainingSeconds / 60),
+    };
+  });
 
 /**
  * Switch / Hub Divisor 1→N (servidor):
