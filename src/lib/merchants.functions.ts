@@ -64,8 +64,13 @@ export const createMerchant = createServerFn({ method: "POST" })
     await supabaseAdmin.from("audit_logs").insert({
       actor_user_id: context.userId,
       merchant_id: merchant.id,
-      action: "QR_CREATED",
-      metadata: { country: country.code },
+      action: "MERCHANT_CREATED",
+      metadata: {
+        name: merchant.name,
+        slug: merchant.slug,
+        category: merchant.category,
+        country: country.code,
+      },
     });
 
     return merchant;

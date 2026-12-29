@@ -9,7 +9,7 @@ import { listPlansForCountry } from "@/lib/billing.functions";
 import { track } from "@/lib/analytics";
 import { InstallButton } from "@/components/pwa/InstallPwa";
 import { TouristFreeDemo } from "@/components/site/TouristFreeDemo";
-import { CategoryPositioning } from "@/components/site/CategoryPositioning";
+import { CategoryPositioning } from "@/components/site/CategoryPositioning"; import { AutoExplanatoryHub } from "@/components/site/AutoExplanatoryHub"; import { TouristMicroFeedback } from "@/components/site/TouristMicroFeedback";
 import { SITE_ORIGIN } from "@/lib/content/registry";
 import { siteEntityGraph } from "@/lib/seo/entity";
 
@@ -232,7 +232,7 @@ function Index() {
         </div>
       </section>
 
-      {/* DESTAQUE ESTRATÉGICO: AIRBNB + HOTÉIS + ECOSSISTEMA ID GUARDIAN */}
+      {/* BLOCOS AUTOEXPLICATIVOS (TURISTA | COMERCIANTE · HOTÉIS · HOSTELS · AIRBNB · QUIOSQUES) */}       <AutoExplanatoryHub />       <TouristMicroFeedback surface="home" />        {/* DESTAQUE ESTRATÉGICO: AIRBNB + HOTÉIS + ECOSSISTEMA ID GUARDIAN */}
       <section className="mx-auto max-w-6xl px-5 py-16">
         <div className="mx-auto max-w-3xl text-center">
           <p className="font-display text-xs font-bold uppercase tracking-widest text-primary">
