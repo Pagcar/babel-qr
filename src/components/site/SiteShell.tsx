@@ -103,22 +103,44 @@ function LocaleSwitch() {
 export function SiteHeader() {
   const { t, tx } = useI18n();
   const [open, setOpen] = useState(false);
+  const [bizOpen, setBizOpen] = useState(false);
+  const bizRef = useRef<HTMLDivElement>(null);
   const { authenticated } = useSessionHome();
 
-  const links = [
+  useEffect(() => {
+    if (!bizOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (bizRef.current && !bizRef.current.contains(e.target as Node)) setBizOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setBizOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [bizOpen]);
+
+  const businessLinks = [
     { to: "/airbnb", label: t("nav.airbnb") },
     { to: "/hoteis", label: t("nav.hotels") },
     { to: "/solucoes", label: t("nav.industries") },
+  ] as const;
+
+  const primaryLinks = [
     { to: "/ferramentas", label: tx("Ferramentas", "Tools") },
     { to: "/how-it-works", label: t("nav.how") },
     { to: "/vitrine", label: t("nav.directory") },
     { to: "/pricing", label: t("nav.pricing") },
   ] as const;
 
+  const mobileLinks = [...businessLinks, ...primaryLinks] as const;
 
   return (
     <header className="sticky top-0 z-40 border-b border-border/70 bg-background/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3">
         <Link to="/" className="flex shrink-0 items-center gap-2.5 font-display text-lg font-extrabold tracking-tight">
           <span className="brand-gradient inline-flex h-8 w-8 items-center justify-center rounded-xl text-sm text-primary-foreground shadow-sm">
             TT
@@ -133,8 +155,42 @@ export function SiteHeader() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-5 md:flex" aria-label="Main">
-          {links.map((l) => (
+        <nav className="hidden items-center gap-5 lg:flex" aria-label="Main">
+          <div ref={bizRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setBizOpen((v) => !v)}
+              aria-haspopup="menu"
+              aria-expanded={bizOpen}
+              className="inline-flex items-center gap-1 whitespace-nowrap text-sm text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <span>{tx("Para negócios", "For business")}</span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${bizOpen ? "rotate-180" : ""}`}
+                aria-hidden="true"
+              />
+            </button>
+            {bizOpen && (
+              <div
+                role="menu"
+                className="absolute left-0 mt-2 w-48 overflow-hidden rounded-xl border border-border bg-background p-1 shadow-xl z-50"
+              >
+                {businessLinks.map((b) => (
+                  <Link
+                    key={b.to}
+                    to={b.to}
+                    role="menuitem"
+                    onClick={() => setBizOpen(false)}
+                    className="block rounded-lg px-3 py-2 text-sm text-foreground transition-colors hover:bg-muted"
+                  >
+                    {b.label}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {primaryLinks.map((l) => (
             <Link
               key={l.to}
               to={l.to}
@@ -146,30 +202,39 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2.5">
           <InstallButton
             surface="header"
             label={t("nav.installApp")}
-            className="btn-base btn-secondary hidden whitespace-nowrap px-3 py-2 text-sm lg:inline-flex"
+            className="btn-base btn-secondary hidden whitespace-nowrap px-3 py-2 text-sm xl:inline-flex"
           />
           <LocaleSwitch />
           {authenticated ? (
-            <Link to="/app" className="btn-base btn-primary hidden whitespace-nowrap px-4 py-2 text-sm sm:inline-flex">
+            <Link
+              to="/app"
+              className="btn-base btn-primary hidden shrink-0 whitespace-nowrap px-4 py-2 text-sm sm:inline-flex"
+            >
               {t("nav.dashboard")}
             </Link>
           ) : (
             <>
-              <Link to="/auth" className="hidden whitespace-nowrap text-sm font-medium sm:inline-flex">
+              <Link
+                to="/auth"
+                className="hidden shrink-0 whitespace-nowrap px-2 py-2 text-sm font-medium text-foreground/90 hover:text-foreground sm:inline-flex"
+              >
                 {t("nav.login")}
               </Link>
-              <Link to="/auth" className="btn-base btn-primary hidden whitespace-nowrap px-4 py-2 text-sm md:inline-flex">
+              <Link
+                to="/auth"
+                className="btn-base btn-primary hidden shrink-0 whitespace-nowrap px-4 py-2 text-sm md:inline-flex"
+              >
                 {t("nav.cta")}
               </Link>
             </>
           )}
           <button
             type="button"
-            className="rounded-md border border-border px-3 py-2 text-sm md:hidden"
+            className="rounded-md border border-border px-3 py-2 text-sm lg:hidden"
             aria-expanded={open}
             aria-label="Menu"
             onClick={() => setOpen((v) => !v)}
@@ -180,9 +245,9 @@ export function SiteHeader() {
       </div>
 
       {open && (
-        <nav className="border-t border-border/60 px-5 py-3 md:hidden" aria-label="Mobile">
+        <nav className="border-t border-border/60 px-5 py-3 lg:hidden" aria-label="Mobile">
           <ul className="grid gap-3">
-            {links.map((l) => (
+            {mobileLinks.map((l) => (
               <li key={l.to}>
                 <Link to={l.to} onClick={() => setOpen(false)} className="block text-base">
                   {l.label}
