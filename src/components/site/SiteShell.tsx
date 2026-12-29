@@ -1,4 +1,6 @@
-import { Link } from "@tanstack/react-router";
+import { const { t, tx } = useI18n();Link } from "@tanstack/react-router";
+
+    { to: "/ferramentas", label: tx("Ferramentas", "Tools") },
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, Globe } from "lucide-react";
 import { SITE_LOCALES, useI18n } from "@/lib/i18n";
