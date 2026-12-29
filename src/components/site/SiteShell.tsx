@@ -1,6 +1,4 @@
-import { const { t, tx } = useI18n();Link } from "@tanstack/react-router";
-
-    { to: "/ferramentas", label: tx("Ferramentas", "Tools") },
+import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, Globe } from "lucide-react";
 import { SITE_LOCALES, useI18n } from "@/lib/i18n";
@@ -103,7 +101,7 @@ function LocaleSwitch() {
 }
 
 export function SiteHeader() {
-  const { t } = useI18n();
+  const { t, tx } = useI18n();
   const [open, setOpen] = useState(false);
   const { authenticated } = useSessionHome();
 
@@ -111,6 +109,7 @@ export function SiteHeader() {
     { to: "/airbnb", label: t("nav.airbnb") },
     { to: "/hoteis", label: t("nav.hotels") },
     { to: "/solucoes", label: t("nav.industries") },
+    { to: "/ferramentas", label: tx("Ferramentas", "Tools") },
     { to: "/how-it-works", label: t("nav.how") },
     { to: "/vitrine", label: t("nav.directory") },
     { to: "/pricing", label: t("nav.pricing") },
