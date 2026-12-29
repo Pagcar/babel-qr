@@ -25,6 +25,8 @@ import { getLanguage } from "@/lib/languages";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyAccess } from "@/lib/access.functions";
 
+import { getInterlocutorStatus, runInterlocutorTurn } from "@/lib/interlocutor.functions";
+
 export const Route = createFileRoute("/_authenticated/painel")({
   head: () => ({
     meta: [
@@ -112,6 +114,67 @@ function PainelPage() {
   const [category, setCategory] = useState("restaurante");
   const [country, setCountry] = useState("BR");
   const [tab, setTab] = useState<"qr" | "equipe" | "uso" | "plano" | "vitrine">("qr");
+  
+  const [prefs, setPrefs] = useState({
+    interlocutorIa: true,
+    atendimentoRemoto: true,
+    atalhoVitrine: true,
+  });
+  const [iaTestText, setIaTestText] = useState("");
+  const [iaResult, setIaResult] = useState<{
+    translated: string;
+    clarification: string;
+    quickReplies: string[];
+  } | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const saved = window.localStorage.getItem("pagcar.tt.merchant.prefs.v1");
+      if (saved) setPrefs((p) => ({ ...p, ...(JSON.parse(saved) as Partial<typeof p>) }));
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const togglePref = (key: keyof typeof prefs) => {
+    setPrefs((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        window.localStorage.setItem("pagcar.tt.merchant.prefs.v1", JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
+
+  const { data: interlocutorStatus } = useQuery({
+    queryKey: ["interlocutor-status-merchant"],
+    queryFn: () => getInterlocutorStatus(),
+  });
+
+  const testInterlocutor = useMutation({
+    mutationFn: () =>
+      runInterlocutorTurn({
+        data: {
+          text: iaTestText,
+          sourceLang: merchant?.native_language || "pt-BR",
+          targetLang: "en-US",
+          sector: merchant?.category || "turismo",
+        },
+      }),
+    onSuccess: (res) => {
+      if (res.ok) {
+        setIaResult({
+          translated: res.translated,
+          clarification: res.clarification,
+          quickReplies: res.quickReplies,
+        });
+      }
+    },
+  });
+
 
   const { data: merchant, isLoading } = useQuery({
     queryKey: ["my-merchant"],
@@ -322,7 +385,94 @@ function PainelPage() {
               onSelectTab={setTab}
               showInlineCard
             />
-            <div className="card-soft p-5 print:hidden">
+            
+            {/* Painel Personalizável do Comerciante + Módulo Interlocutor IA */}
+            <div className="card-soft p-5 print:hidden space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-extrabold text-foreground">🎛️ Personalize seu painel</h2>
+                  <p className="text-xs text-muted-foreground">
+                    Ative ou desative os módulos conforme o seu tipo de negócio (hotel, hostel, Airbnb, quiosque ou loja).
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    { key: "interlocutorIa", label: "✨ Modo Interlocutor IA" },
+                    { key: "atendimentoRemoto", label: "🏠 Atendimento à Distância (Airbnb/Hotéis)" },
+                    { key: "atalhoVitrine", label: "🌟 Vitrine Pública" },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => togglePref(item.key)}
+                    className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                      prefs[item.key]
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border bg-background text-muted-foreground"
+                    }`}
+                  >
+                    {prefs[item.key] ? "✓ " : ""}
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              {prefs.interlocutorIa && interlocutorStatus?.enabled !== false ? (
+                <div className="rounded-xl border border-primary/25 bg-primary/5 p-3.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-foreground">
+                      ✨ Bloco Interlocutor IA (mesmo saldo de minutos · 27 idiomas)
+                    </p>
+                    <span className="rounded-full bg-background px-2 py-0.5 text-[10px] font-semibold text-primary">
+                      {interlocutorStatus?.ready ? "Pronto (Gemini)" : "Em modo padrão (fallback seguro)"}
+                    </span>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={iaTestText}
+                      onChange={(e) => setIaTestText(e.target.value)}
+                      placeholder="Ex.: O check-in é a partir das 14h e o café está incluso"
+                      className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-xs"
+                    />
+                    <button
+                      type="button"
+                      disabled={testInterlocutor.isPending || !iaTestText.trim()}
+                      onClick={() => testInterlocutor.mutate()}
+                      className="rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50"
+                    >
+                      {testInterlocutor.isPending ? "..." : "Testar IA"}
+                    </button>
+                  </div>
+                  {iaResult ? (
+                    <div className="rounded-lg bg-background p-2.5 text-xs space-y-1">
+                      <p className="font-semibold text-foreground">{iaResult.translated}</p>
+                      {iaResult.clarification ? (
+                        <p className="text-muted-foreground">💡 {iaResult.clarification}</p>
+                      ) : null}
+                      {iaResult.quickReplies.length > 0 ? (
+                        <div className="flex flex-wrap gap-1 pt-1">
+                          {iaResult.quickReplies.map((qr) => (
+                            <span key={qr} className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+                              {qr}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : testInterlocutor.data && !testInterlocutor.data.ok ? (
+                    <p className="text-[11px] text-muted-foreground">
+                      Fallback automático ativo: a tradução padrão continua funcionando normalmente (configure GEMINI_API_KEY no Worker para ativar o bloco Gemini).
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+            
+<div className="card-soft p-5 print:hidden">
               <h1 className="text-2xl font-extrabold">{merchant.name}</h1>
               <p className="mt-1 text-sm text-muted-foreground">
                 {merchant.country} · {merchant.currency} · {merchant.timezone}
