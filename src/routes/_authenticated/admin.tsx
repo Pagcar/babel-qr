@@ -3,9 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getAdminOverview,
-  
-getAdminMerchantsDirectory,
-
+  getAdminMerchantsDirectory,
   endAllSessions,
   isAdmin,
   getDemoSettings,
@@ -17,12 +15,12 @@ getAdminMerchantsDirectory,
   getFeatureFlagsAdmin,
   updateFeatureFlagAdmin,
 } from "@/lib/admin.functions";
-
 import {
   getInterlocutorStatus,
   setInterlocutorEnabled,
   getPublicFeedbackSummary,
 } from "@/lib/interlocutor.functions";
+import { getPhotoTranslateAdminStats } from "@/lib/photo-translate.functions";
 import { getAzureHealth } from "@/lib/azure.functions";
 import { PricingAdminCard } from "@/components/admin/PricingAdminCard";
 import { ActivityMetricsCard } from "@/components/admin/ActivityMetricsCard";
@@ -53,7 +51,6 @@ const EMPTY_EFI: EfiForm = {
   appUrl: "",
   enforceIpAllowlist: false,
 };
-
 
 const FEEDBACK_REASON_LABEL: Record<string, string> = {
   how_to_use: "🧩 Não entendeu como usar",
@@ -245,6 +242,39 @@ function FeedbackThermometerCard({ enabled }: { enabled: boolean }) {
   );
 }
 
+function PhotoTranslateAdminCard({ enabled }: { enabled: boolean }) {
+  const { data: st } = useQuery({
+    queryKey: ["admin-photo-stats"],
+    queryFn: () => getPhotoTranslateAdminStats(),
+    enabled,
+  });
+  return (
+    <div className="card-soft mt-5 p-5">
+      <h2 className="text-lg font-bold">📸 Fotos IA — Tradutor de Cardápios (Monitoramento & Monetização)</h2>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Limite gratuito: 2 fotos/dia por visitante. Após a cota, cada foto desconta 1 minuto do saldo do estabelecimento.
+      </p>
+      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-xl border border-border bg-background p-3">
+          <p className="text-xs text-muted-foreground">Fotos grátis</p>
+          <p className="mt-1 text-2xl font-extrabold text-foreground">{st?.freeCount ?? 0}</p>
+        </div>
+        <div className="rounded-xl border border-border bg-background p-3">
+          <p className="text-xs text-muted-foreground">Fotos pagas (1 min)</p>
+          <p className="mt-1 text-2xl font-extrabold text-primary">{st?.paidCount ?? 0}</p>
+        </div>
+        <div className="rounded-xl border border-border bg-background p-3">
+          <p className="text-xs text-muted-foreground">Total processado</p>
+          <p className="mt-1 text-2xl font-extrabold text-foreground">{st?.total ?? 0}</p>
+        </div>
+        <div className="rounded-xl border border-border bg-background p-3">
+          <p className="text-xs text-muted-foreground">Custo estimado (US$)</p>
+          <p className="mt-1 text-2xl font-extrabold text-foreground">${st?.estimatedCostUsd ?? 0}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function StatusLine({ label, value }: { label: string; value: string }) {
   const ok = value === "CONFIGURED";
@@ -752,14 +782,15 @@ function AdminPage() {
           </p>
         </div>
 
-        
         <GlobalMerchantsCard enabled={allowed} />
 
         <InterlocutorAdminCard enabled={allowed} />
 
+        <PhotoTranslateAdminCard enabled={allowed} />
+
         <FeedbackThermometerCard enabled={allowed} />
-        
-<div className="card-soft mt-5 p-5">
+
+        <div className="card-soft mt-5 p-5">
           <h2 className="text-lg font-bold">Estabelecimentos por país</h2>
           <ul className="mt-3 grid gap-1 text-sm">
             {Object.entries(overview?.merchantsByCountry ?? {}).map(([code, total]) => (

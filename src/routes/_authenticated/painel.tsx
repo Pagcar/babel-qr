@@ -24,7 +24,6 @@ import { COUNTRIES } from "@/lib/billing/countries";
 import { getLanguage } from "@/lib/languages";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyAccess } from "@/lib/access.functions";
-
 import { getInterlocutorStatus, runInterlocutorTurn } from "@/lib/interlocutor.functions";
 
 export const Route = createFileRoute("/_authenticated/painel")({
@@ -114,7 +113,6 @@ function PainelPage() {
   const [category, setCategory] = useState("restaurante");
   const [country, setCountry] = useState("BR");
   const [tab, setTab] = useState<"qr" | "equipe" | "uso" | "plano" | "vitrine">("qr");
-  
   const [prefs, setPrefs] = useState({
     interlocutorIa: true,
     atendimentoRemoto: true,
@@ -174,7 +172,6 @@ function PainelPage() {
       }
     },
   });
-
 
   const { data: merchant, isLoading } = useQuery({
     queryKey: ["my-merchant"],
@@ -385,7 +382,7 @@ function PainelPage() {
               onSelectTab={setTab}
               showInlineCard
             />
-            
+
             {/* Painel Personalizável do Comerciante + Módulo Interlocutor IA */}
             <div className="card-soft p-5 print:hidden space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -418,6 +415,12 @@ function PainelPage() {
                     {item.label}
                   </button>
                 ))}
+                <Link
+                  to="/ferramentas"
+                  className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-500/20 transition"
+                >
+                  🧰 Ferramentas Globais (Personalizar) →
+                </Link>
               </div>
 
               {prefs.interlocutorIa && interlocutorStatus?.enabled !== false ? (
@@ -471,8 +474,7 @@ function PainelPage() {
                 </div>
               ) : null}
             </div>
-            
-<div className="card-soft p-5 print:hidden">
+            <div className="card-soft p-5 print:hidden">
               <h1 className="text-2xl font-extrabold">{merchant.name}</h1>
               <p className="mt-1 text-sm text-muted-foreground">
                 {merchant.country} · {merchant.currency} · {merchant.timezone}
