@@ -89,7 +89,7 @@ export const getAdminOverview = createServerFn({ method: "GET" })
     };
   });
 
-export const isAdmin = createServerFn({ method: "GET" })
+export const getAdminMerchantsDirectory = createServerFn({ method: "GET" })   .middleware([requireSupabaseAuth])   .handler(async ({ context }) => {     await assertAdmin(context.supabase, context.userId);     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");     const { data, error } = await supabaseAdmin       .from("merchants")       .select(         "id, name, slug, category, country, native_language, currency, active, is_available, billing_status, created_at, last_seen_at",       )       .order("created_at", { ascending: false })       .limit(500);     if (error) throw new Error("Não foi possível carregar os estabelecimentos.");     return data ?? [];   });  export const isAdmin = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { data } = await context.supabase
