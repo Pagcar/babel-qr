@@ -50,9 +50,9 @@ function LocaleSwitch() {
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={`${t("nav.language")}: ${current.label}`}
-        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
+        className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-border bg-background px-2 sm:px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
       >
-        <Globe className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+        <Globe className="hidden h-3.5 w-3.5 text-primary sm:inline-block" aria-hidden="true" />
         <span aria-hidden="true">{current.flag}</span>
         <span>{current.short}</span>
         <ChevronDown
@@ -140,16 +140,16 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-border/70 bg-background/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3">
-        <Link to="/" className="flex shrink-0 items-center gap-2.5 font-display text-lg font-extrabold tracking-tight">
-          <span className="brand-gradient inline-flex h-8 w-8 items-center justify-center rounded-xl text-sm text-primary-foreground shadow-sm">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-5 sm:py-3">
+        <Link to="/" className="flex min-w-0 shrink items-center gap-2 font-display text-base font-extrabold tracking-tight sm:shrink-0 sm:gap-2.5 sm:text-lg">
+          <span className="brand-gradient inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-sm text-primary-foreground shadow-sm">
             TT
           </span>
-          <span className="flex flex-col leading-none">
-            <span>
+          <span className="flex min-w-0 flex-col leading-none">
+            <span className="truncate">
               Tourist<span className="text-primary">Talk</span>
             </span>
-            <span className="text-[10px] font-semibold tracking-wide text-muted-foreground">
+            <span className="hidden text-[10px] font-semibold tracking-wide text-muted-foreground sm:block">
               {t("nav.tagline")}
             </span>
           </span>
@@ -202,7 +202,7 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2.5">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
           <InstallButton
             surface="header"
             label={t("nav.installApp")}
@@ -212,7 +212,7 @@ export function SiteHeader() {
           {authenticated ? (
             <Link
               to="/app"
-              className="btn-base btn-primary hidden shrink-0 whitespace-nowrap px-4 py-2 text-sm sm:inline-flex"
+              className="btn-base btn-primary hidden !min-h-0 h-9 shrink-0 whitespace-nowrap px-4 py-0 text-sm sm:inline-flex"
             >
               {t("nav.dashboard")}
             </Link>
@@ -226,7 +226,7 @@ export function SiteHeader() {
               </Link>
               <Link
                 to="/auth"
-                className="btn-base btn-primary hidden shrink-0 whitespace-nowrap px-4 py-2 text-sm md:inline-flex"
+                className="btn-base btn-primary hidden !min-h-0 h-9 shrink-0 whitespace-nowrap px-4 py-0 text-sm md:inline-flex"
               >
                 {t("nav.cta")}
               </Link>
@@ -408,7 +408,7 @@ export function SiteFooter() {
 export function SitePage({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-background">
       <SiteHeader />
       <main className="flex-1">{children}</main>
       <SiteFooter />
