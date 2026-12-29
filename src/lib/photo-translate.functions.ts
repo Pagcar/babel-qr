@@ -27,6 +27,7 @@ function validatePhotoInput(data: {
   mimeType: string;
   targetLang: string;
   deviceId: string;
+  mode?: "translate" | "guide";
 }) {
   const b64 = String(data?.imageBase64 ?? "").trim();
   if (!b64 || b64.length > 2_200_000) {
@@ -40,6 +41,7 @@ function validatePhotoInput(data: {
     mimeType: mime,
     targetLang: String(data?.targetLang ?? "pt-BR").slice(0, 16),
     deviceId: String(data?.deviceId ?? "anon").trim().slice(0, 64),
+    mode: data?.mode === "guide" ? ("guide" as const) : ("translate" as const),
   };
 }
 
@@ -48,14 +50,23 @@ async function callGeminiVision(params: {
   imageBase64: string;
   mimeType: string;
   targetLang: string;
+  mode: "translate" | "guide";
 }): Promise<{ ok: true; translated: string } | { ok: false; error: string }> {
   try {
-    const prompt = [
-      "You are TouristTalk Visual Translator for travelers.",
-      `Read all visible text from this menu, sign, label or notice and translate it clearly into ${params.targetLang}.`,
-      "Format as clean bullet points (item + price if visible + short helpful note for allergies/ingredients if it is a menu).",
-      "Be concise, practical, and easy to read on a phone screen.",
-    ].join("\n");
+    const prompt =
+      params.mode === "guide"
+        ? [
+            "You are TouristTalk Narrative Visual Guide for international travelers (theme parks, museums, transit, signs, monuments).",
+            `Analyze this image and explain it clearly in ${params.targetLang} as a friendly local tour guide speaking into the traveler's headphones.`,
+            "Include: (1) What this sign/place/artwork/schedule is, (2) Practical rules, hours, prices, heights, warnings, or what is allowed/forbidden, and (3) A brief helpful tip or historical note if relevant.",
+            "Write in warm, natural spoken sentences (max 5 short paragraphs) so it sounds great when read aloud in headphones.",
+          ].join("\n")
+        : [
+            "You are TouristTalk Visual Translator for travelers.",
+            `Read all visible text from this menu, sign, label or notice and translate it clearly into ${params.targetLang}.`,
+            "Format as clean bullet points (item + price if visible + short helpful note for allergies/ingredients if it is a menu).",
+            "Be concise, practical, and easy to read on a phone screen.",
+          ].join("\n");
 
     const resp = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(params.apiKey)}`,
@@ -170,6 +181,7 @@ export const translatePhotoMenu = createServerFn({ method: "POST" })
       imageBase64: data.imageBase64,
       mimeType: data.mimeType,
       targetLang: data.targetLang,
+      mode: data.mode,
     });
 
     if (!vision.ok) {
@@ -247,6 +259,7 @@ export const translatePhotoMenuPaid = createServerFn({ method: "POST" })
       imageBase64: data.imageBase64,
       mimeType: data.mimeType,
       targetLang: data.targetLang,
+      mode: data.mode,
     });
 
     if (!vision.ok) {
