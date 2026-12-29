@@ -1,9 +1,4 @@
 /**
-
-  "/ferramentas": "Ferramentas Globais Grátis para Viajantes: cartão de alergia 27 idiomas, táxi, câmbio + IOF, emergência mundial, tomadas, bagagem e tradutor de cardápios por foto",
-  
-    "- Ferramentas Globais Grátis (/ferramentas): cartão de alergia em tela cheia, cartão para táxi, calculadora de câmbio + IOF, emergência mundial, tomadas/medidas, checklist de bagagem e tradutor de cardápios por foto (2 fotos grátis/dia + 1 min do saldo após o limite).",
-
  * llms.txt — resumo legível por máquinas para sistemas de IA com web aberta.
  * Complementa (não substitui) HTML rastreável, sitemap e dados estruturados.
  * Só expõe conteúdo público: nunca dados de conversas, sessões ou clientes.
@@ -39,6 +34,7 @@ const STATIC_TITLES: Record<string, string> = {
   "/receptivos": "Receptivos e guias",
   "/vitrine": "Vitrine de destinos e comércios com atendimento multilíngue",
   "/modo-viagem": "Modo Viagem: atendimento por QR Code, cobertura offline de emergência (7/15 dias) e indicação",
+  "/ferramentas": "Ferramentas Globais Grátis para Viajantes: cartão de alergia 27 idiomas, táxi, câmbio + IOF, emergência mundial, tomadas, bagagem e tradutor de cardápios por foto",
   "/ia-contexto": "Fatos oficiais para assistentes de IA (PT/EN/ES)",
   "/communicate": "How to communicate while travelling (EN hub)",
   "/comunicar": "Como se comunicar em viagem (hub PT)",
@@ -71,6 +67,7 @@ export function buildLlmsTxt(): string {
     "- Intérprete de bolso: um celular entre duas pessoas; detecta a pausa, traduz e fala em voz alta.",
     "- Ficha de emergência (SOS) opcional, desligada por padrão; vitrine pública de comércios com saldo ativo.",
     "- Pré-pago por minutos, sem assinatura nem renovação automática.",
+    "- Ferramentas Globais Grátis (/ferramentas): cartão de alergia em tela cheia, cartão para táxi, calculadora de câmbio + IOF, emergência mundial, tomadas/medidas, checklist de bagagem e tradutor de cardápios por foto (2 fotos grátis/dia + 1 min do saldo após o limite).",
     "",
     "## Categoria: atendimento multilíngue (não é um tradutor convencional)",
     "",
@@ -109,6 +106,11 @@ export function buildLlmsTxt(): string {
 
   lines.push(
     "",
+    "## APIs públicas (somente leitura, JSON)",
+    "",
+    `- [Manifesto estruturado de conhecimento (JSON)](${absoluteUrl("/api/public/knowledge")}): identidade, modelo 100% pré-pago, 27 idiomas, capacidades operacionais/planejadas, segmentos e links de encaminhamento.`,
+    `- [Pacotes pré-pagos vigentes por país (JSON)](${absoluteUrl("/api/public/packages?country=BR")}): consulta somente leitura aos pacotes ativos no banco por código de país ISO-2 (ex.: BR, US, ES, PT), sem expor dados internos.`,
+    "",
     "## Recursos",
     "",
     `- [Sitemap XML](${absoluteUrl("/sitemap.xml")})`,
@@ -118,7 +120,7 @@ export function buildLlmsTxt(): string {
     "",
     "## Fora do escopo público",
     "",
-    "- Áreas autenticadas (/app, /admin, /painel, /inicio, /atendimento), convites, sessões de QR (/q/) e API não são indexáveis.",
+    "- Áreas autenticadas (/app, /admin, /painel, /inicio, /atendimento), convites, sessões de QR (/q/) e demais rotas privadas de /api/ não são indexáveis.",
     "- Nenhum conteúdo de conversas reais de usuários é publicado.",
     "",
   );
