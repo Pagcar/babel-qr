@@ -281,7 +281,7 @@ function FerramentasPage() {
   const [photoText, setPhotoText] = useState("");
   const [photoError, setPhotoError] = useState("");
   const [needsMinuteConfirm, setNeedsMinuteConfirm] = useState(false);
-  const [pendingPhoto, setPendingPhoto] = useState<{ base64: string; mimeType: string } | null>(null);
+  const [pendingPhoto, setPendingPhoto] = useState<{ base64: string; mimeType: string } | null>(null); const [photoMode, setPhotoMode] = useState<"translate" | "guide">("translate");
 
   useEffect(() => {
     const dev = getOrCreateDeviceId();
@@ -345,8 +345,7 @@ function FerramentasPage() {
         data: {
           imageBase64: payload.base64,
           mimeType: payload.mimeType,
-          targetLang,
-          deviceId,
+          targetLang, deviceId, mode: photoMode,
         },
       });
       setFreeRemaining(res.freeRemaining);
@@ -731,11 +730,11 @@ function FerramentasPage() {
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
-                Tire foto de um cardápio, placa ou aviso em outro idioma. Você tem <strong>2 fotos grátis por dia</strong>;
+                Tire foto de um cardápio, placa, horário de trem, regra de parque (ex.: Disney) ou obra de museu. Você tem <strong>2 fotos grátis por dia</strong>;
                 depois disso, avisamos antes e você pode continuar usando <strong>1 minuto do seu pacote</strong>.
               </p>
 
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-primary-foreground hover:opacity-90">
+              <div className="flex flex-wrap gap-2"><button type="button" onClick={() => setPhotoMode("translate")} className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${photoMode === "translate" ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground"}`}>📋 Traduzir Texto / Cardápio</button><button type="button" onClick={() => setPhotoMode("guide")} className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${photoMode === "guide" ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground"}`}>🏛️ Explicar como Guia + Ouvir no Fone</button></div><label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-primary-foreground hover:opacity-90">
                 <span>{photoBusy ? "Traduzindo foto..." : "📷 Tirar foto ou escolher da galeria"}</span>
                 <input
                   type="file"
@@ -773,15 +772,13 @@ function FerramentasPage() {
               ) : null}
 
               {photoText ? (
-                <div className="rounded-2xl border border-primary/30 bg-background p-4 text-sm whitespace-pre-line leading-relaxed">
-                  {photoText}
-                </div>
+                <div className="rounded-2xl border border-primary/30 bg-background p-4 text-sm whitespace-pre-line leading-relaxed space-y-3"><div className="flex items-center justify-between gap-2"><span className="text-xs font-bold text-primary">{photoMode === "guide" ? "🏛️ Explicação do Guia Visual" : "📋 Tradução"}</span><button type="button" onClick={() => speakNow(photoText, targetLang)} className="rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary hover:bg-primary/20">🔊 Ouvir no fone</button></div><div>{photoText}</div></div>
               ) : null}
             </div>
           )}
         </div>
 
-        {/* CTA PRINCIPAL ESTRATÉGICO — SEMPRE PUXANDO PARA A TRADUÇÃO POR QR CODE */}
+        <div className="grid gap-3 sm:grid-cols-2"><Link to="/switch" className="rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/10 to-emerald-500/10 p-5 hover:border-primary/60 transition space-y-1.5"><span className="inline-flex items-center rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-bold text-primary">NOVO · 1 microfone → N fones</span><h3 className="text-base font-extrabold text-foreground">📡 Sala Switch (Família, Ônibus Turístico e Congressos)</h3><p className="text-xs text-muted-foreground">1 único celular capta o guia e divide o áudio traduzido via QR Code para esposa, filhos ou plateia ouvirem grátis nos próprios fones em até 27 idiomas.</p><span className="inline-block pt-1 text-xs font-bold text-primary">Abrir Sala Switch 1→N →</span></Link><a href="/switch?preset=airport" className="rounded-2xl border border-border bg-card p-5 hover:border-primary/40 transition space-y-1.5"><span className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-bold text-foreground">✈️ Aeroportos, Trens & Metrôs</span><h3 className="text-base font-extrabold text-foreground">🔊 O que anunciaram no alto-falante?</h3><p className="text-xs text-muted-foreground">Ative o modo escuta contínua com tela sempre acesa para entender avisos de portão, atrasos ou próxima estação direto no fone — e ainda compartilhar com quem viaja com você.</p><span className="inline-block pt-1 text-xs font-bold text-primary">Abrir modo Alto-falante →</span></a></div>{/* CTA PRINCIPAL ESTRATÉGICO — SEMPRE PUXANDO PARA A TRADUÇÃO POR QR CODE */}
         <div className="rounded-2xl border border-primary/30 bg-primary/5 p-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
             <p className="text-xs font-bold uppercase tracking-wider text-primary">
