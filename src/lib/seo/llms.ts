@@ -1,4 +1,9 @@
 /**
+
+  "/ferramentas": "Ferramentas Globais Grátis para Viajantes: cartão de alergia 27 idiomas, táxi, câmbio + IOF, emergência mundial, tomadas, bagagem e tradutor de cardápios por foto",
+  
+    "- Ferramentas Globais Grátis (/ferramentas): cartão de alergia em tela cheia, cartão para táxi, calculadora de câmbio + IOF, emergência mundial, tomadas/medidas, checklist de bagagem e tradutor de cardápios por foto (2 fotos grátis/dia + 1 min do saldo após o limite).",
+
  * llms.txt — resumo legível por máquinas para sistemas de IA com web aberta.
  * Complementa (não substitui) HTML rastreável, sitemap e dados estruturados.
  * Só expõe conteúdo público: nunca dados de conversas, sessões ou clientes.
