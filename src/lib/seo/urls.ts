@@ -36,6 +36,7 @@ export const STATIC_PATHS = [
   "/vitrine",
   "/modo-viagem",
   "/ferramentas",
+  "/switch",
 ] as const;
 
 /** Rotas legadas mantidas apenas como redirecionamento 301 — fora do sitemap. */
@@ -59,6 +60,7 @@ export const NON_INDEXABLE_PREFIXES = [
   "/convite",
   "/q/",
   "/demo/",
+  "/switch/",
   "/api/",
 ] as const;
 
@@ -69,7 +71,7 @@ export function isIndexablePath(pathname: string): boolean {
 }
 
 export function staticLastmod(path: string): string {
-  if (path === "/ferramentas") return "2026-12-29";
+  if (path === "/ferramentas" || path === "/switch") return "2026-12-29";
   if (["/", "/trade-fairs", "/airbnb", "/hoteis", "/restaurantes", "/how-it-works"].includes(path)) return path === "/trade-fairs" ? "2026-11-21" : "2026-11-14";
   return CONTENT_LASTMOD;
 }
