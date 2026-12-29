@@ -135,7 +135,7 @@ function SwitchHubPage() {
   const [sourceLang, setSourceLang] = useState("en-US");
   const [myLang, setMyLang] = useState("pt-BR");
   const [joinCode, setJoinCode] = useState("");
-  const [roomCode, setRoomCode] = useState<string>(() => generateRoomCode());
+  const [roomCode, setRoomCode] = useState<string>("");
   const [demoStep, setDemoStep] = useState(0);
 
   // Estado transmissão ao vivo
@@ -162,7 +162,7 @@ function SwitchHubPage() {
   // Preset via query (?preset=airport)
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const p = new URLSearchParams(window.location.search).get("preset");
+    setRoomCode((prev) => prev || generateRoomCode()); const p = new URLSearchParams(window.location.search).get("preset");
     if (p === "airport") setPreset("airport");
     else if (p === "meeting") setPreset("meeting");
   }, []);
@@ -202,7 +202,7 @@ function SwitchHubPage() {
 
   // Canal Supabase Realtime da Sala Switch (Presença + Broadcast)
   useEffect(() => {
-    const ch = supabase.channel(`switch:${roomCode}`, {
+    if (!roomCode) return; const ch = supabase.channel(`switch:${roomCode}`, {
       config: { broadcast: { self: false }, presence: { key: `host-${roomCode}` } },
     });
 
@@ -591,12 +591,12 @@ function SwitchHubPage() {
               </div>
 
               <div className="mx-auto inline-flex rounded-2xl border border-border bg-white p-3.5 shadow-sm">
-                <QRCodeSVG value={shareUrl} size={168} level="M" />
+                {roomCode ? <QRCodeSVG value={shareUrl} size={168} level="M" /> : <div className="h-[168px] w-[168px] animate-pulse rounded-xl bg-muted/40" />}
               </div>
 
               <div>
                 <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Código curto da sala</p>
-                <p className="font-mono text-2xl font-extrabold tracking-widest text-foreground">{roomCode}</p>
+                <p className="font-mono text-2xl font-extrabold tracking-widest text-foreground">{roomCode || "------"}</p>
               </div>
 
               <div className="rounded-xl bg-muted/50 p-2.5 text-xs">
