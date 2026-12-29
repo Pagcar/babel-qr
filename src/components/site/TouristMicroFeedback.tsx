@@ -179,14 +179,14 @@ export function TouristMicroFeedback({ surface = "home" }: { surface?: string })
     setNote("");
   };
 
-  if (!open) {
+  if (!open) { const fullLabel = done ? copy.pillDone : copy.pill; const textOnly = fullLabel.replace(/^💬\s*/, "");
     return (
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-4 left-4 z-30 inline-flex items-center gap-1.5 rounded-full border border-border bg-card/95 px-3.5 py-2 text-xs font-semibold text-foreground shadow-lg backdrop-blur hover:border-primary/50 hover:text-primary transition"
+        aria-label={fullLabel} title={fullLabel} className="fixed bottom-4 left-4 z-30 inline-flex items-center gap-1.5 rounded-full border border-border bg-card/95 px-3 py-2 text-xs font-semibold text-foreground shadow-lg backdrop-blur hover:border-primary/50 hover:text-primary transition sm:px-3.5"
       >
-        <span>{done ? copy.pillDone : copy.pill}</span>
+        <span aria-hidden="true">💬</span><span className="hidden sm:inline">{textOnly}</span>
       </button>
     );
   }
