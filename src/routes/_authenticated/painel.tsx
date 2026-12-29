@@ -419,8 +419,7 @@ function PainelPage() {
                   to="/ferramentas"
                   className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-500/20 transition"
                 >
-                  🧰 Ferramentas Globais (Personalizar) →
-                </Link>
+                  🧰 Ferramentas Globais (Personalizar) →</Link><Link to="/switch" className="rounded-xl border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary/20 transition">📡 Sala Switch (1→N Fones) →</Link>
               </div>
 
               {prefs.interlocutorIa && interlocutorStatus?.enabled !== false ? (
