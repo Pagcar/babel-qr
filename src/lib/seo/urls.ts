@@ -1,9 +1,4 @@
 /**
-
-  "/ferramentas",
-  
-  if (path === "/ferramentas") return "2026-12-29";
-
  * Inventário único de URLs públicas indexáveis (Fase A).
  * Usado por sitemap, IndexNow e verificações. Rotas privadas ficam fora.
  */
@@ -40,6 +35,7 @@ export const STATIC_PATHS = [
   "/ia-contexto",
   "/vitrine",
   "/modo-viagem",
+  "/ferramentas",
 ] as const;
 
 /** Rotas legadas mantidas apenas como redirecionamento 301 — fora do sitemap. */
@@ -73,6 +69,7 @@ export function isIndexablePath(pathname: string): boolean {
 }
 
 export function staticLastmod(path: string): string {
+  if (path === "/ferramentas") return "2026-12-29";
   if (["/", "/trade-fairs", "/airbnb", "/hoteis", "/restaurantes", "/how-it-works"].includes(path)) return path === "/trade-fairs" ? "2026-11-21" : "2026-11-14";
   return CONTENT_LASTMOD;
 }
