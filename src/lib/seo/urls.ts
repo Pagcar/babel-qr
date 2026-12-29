@@ -1,4 +1,9 @@
 /**
+
+  "/ferramentas",
+  
+  if (path === "/ferramentas") return "2026-12-29";
+
  * Inventário único de URLs públicas indexáveis (Fase A).
  * Usado por sitemap, IndexNow e verificações. Rotas privadas ficam fora.
  */
