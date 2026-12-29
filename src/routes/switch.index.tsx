@@ -9,7 +9,7 @@ import { useSessionHome } from "@/lib/core/navigation";
 import { LANGUAGES } from "@/lib/languages";
 import { supabase } from "@/integrations/supabase/client";
 import { pcmToBase64Wav, startListening, type Listener } from "@/lib/pocket-capture";
-import { switchBroadcastTurn } from "@/lib/switch.functions";
+import { getSwitchWalletStatus, switchBroadcastTurn } from "@/lib/switch.functions";
 import { TouristMicroFeedback } from "@/components/site/TouristMicroFeedback";
 
 const title =
@@ -129,7 +129,7 @@ function speakText(text: string, lang: string) {
 function SwitchHubPage() {
   const navigate = useNavigate();
   const { authenticated } = useSessionHome();
-  const turnFn = useServerFn(switchBroadcastTurn);
+  const turnFn = useServerFn(switchBroadcastTurn); const walletFn = useServerFn(getSwitchWalletStatus);
 
   const [preset, setPreset] = useState<"tour" | "airport" | "meeting">("tour");
   const [sourceLang, setSourceLang] = useState("en-US");
@@ -143,7 +143,7 @@ function SwitchHubPage() {
   const [speaking, setSpeaking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [remainingMin, setRemainingMin] = useState<number | null>(null);
+  const [remainingMin, setRemainingMin] = useState<number | null>(null); const [walletChecked, setWalletChecked] = useState(false);
   const [autoSpeakHost, setAutoSpeakHost] = useState(true);
   const [pocketMode, setPocketMode] = useState(false);
   const [wakeLocked, setWakeLocked] = useState(false);
@@ -157,7 +157,7 @@ function SwitchHubPage() {
 
   useEffect(() => {
     listenerLangsRef.current = listenerLangs;
-  }, [listenerLangs]);
+  }, [listenerLangs]); useEffect(() => { if (!authenticated) { setRemainingMin(null); setWalletChecked(true); return; } setWalletChecked(false); void walletFn().then((res) => { setRemainingMin(res.remainingMinutes); }).catch(() => { setRemainingMin(0); }).finally(() => setWalletChecked(true)); }, [authenticated, walletFn]);
 
   // Preset via query (?preset=airport)
   useEffect(() => {
@@ -242,7 +242,7 @@ function SwitchHubPage() {
 
   const startHub = async () => {
     if (!authenticated) {
-      setError("Entre na sua conta gratuita para iniciar o Hub Switch e usar seu saldo de minutos.");
+      setError("Entre na sua conta gratuita para iniciar o Hub Switch e usar seu saldo de minutos."); return; } if (remainingMin !== null && remainingMin <= 0) { setError("Seu saldo de minutos está zerado. Ative um pacote em /pricing antes de transmitir no Switch.");
       return;
     }
     setError("");
@@ -472,17 +472,7 @@ function SwitchHubPage() {
 
             {/* Controles de áudio, tela acesa e modo bolso */}
             <div className="flex flex-wrap items-center gap-2">
-              {!live ? (
-                <button
-                  type="button"
-                  onClick={startHub}
-                  className="btn-base btn-primary !min-h-0 h-11 px-5 text-sm font-bold"
-                >
-                  {preset === "airport"
-                    ? "✈️ Ouvir Alto-falante Agora"
-                    : "🎙️ Iniciar Sala Switch Agora"}
-                </button>
-              ) : (
+              {!live ? ( !authenticated ? ( <Link to="/auth" className="btn-base btn-primary !min-h-0 h-11 px-5 text-sm font-bold inline-flex items-center">🔒 Entrar para iniciar Sala Switch</Link> ) : walletChecked && (remainingMin ?? 0) <= 0 ? ( <Link to="/pricing" className="btn-base btn-primary !min-h-0 h-11 px-5 text-sm font-bold inline-flex items-center">⏱️ Ativar minutos para transmitir</Link> ) : ( <button type="button" disabled={!walletChecked} onClick={startHub} className="btn-base btn-primary !min-h-0 h-11 px-5 text-sm font-bold disabled:opacity-60">{!walletChecked ? "Verificando saldo..." : preset === "airport" ? "✈️ Ouvir Alto-falante Agora" : "🎙️ Iniciar Sala Switch Agora"}</button> ) ) : (
                 <button
                   type="button"
                   onClick={stopHub}
