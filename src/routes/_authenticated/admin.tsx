@@ -3,6 +3,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getAdminOverview,
+  
+getAdminMerchantsDirectory,
+
   endAllSessions,
   isAdmin,
   getDemoSettings,
@@ -14,6 +17,12 @@ import {
   getFeatureFlagsAdmin,
   updateFeatureFlagAdmin,
 } from "@/lib/admin.functions";
+
+import {
+  getInterlocutorStatus,
+  setInterlocutorEnabled,
+  getPublicFeedbackSummary,
+} from "@/lib/interlocutor.functions";
 import { getAzureHealth } from "@/lib/azure.functions";
 import { PricingAdminCard } from "@/components/admin/PricingAdminCard";
 import { ActivityMetricsCard } from "@/components/admin/ActivityMetricsCard";
@@ -44,6 +53,198 @@ const EMPTY_EFI: EfiForm = {
   appUrl: "",
   enforceIpAllowlist: false,
 };
+
+
+const FEEDBACK_REASON_LABEL: Record<string, string> = {
+  how_to_use: "🧩 Não entendeu como usar",
+  trust_payment: "🛡️ Dúvida de confiança/pagamento",
+  audio_bug: "🎙️ Falha de áudio/tradução",
+  price_timing: "⏱️ Preço / ainda pesquisando",
+};
+
+function GlobalMerchantsCard({ enabled }: { enabled: boolean }) {
+  const [search, setSearch] = useState("");
+  const [countryFilter, setCountryFilter] = useState("ALL");
+  const { data: merchants = [], isLoading } = useQuery({
+    queryKey: ["admin-merchants-directory"],
+    queryFn: () => getAdminMerchantsDirectory(),
+    enabled,
+  });
+
+  const countries = Array.from(new Set(merchants.map((m) => m.country).filter(Boolean))).sort();
+  const q = search.trim().toLowerCase();
+  const filtered = merchants.filter((m) => {
+    if (countryFilter !== "ALL" && m.country !== countryFilter) return false;
+    if (!q) return true;
+    return (
+      m.name.toLowerCase().includes(q) ||
+      m.slug.toLowerCase().includes(q) ||
+      (m.category ?? "").toLowerCase().includes(q)
+    );
+  });
+
+  return (
+    <div className="card-soft mt-5 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-bold">🌍 Comércios Cadastrados (Visão Global Multi-País)</h2>
+          <p className="text-xs text-muted-foreground">
+            {merchants.length} estabelecimento(s) em {countries.length} país(es) — filtre por país ou busque pelo nome.
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Buscar por nome, categoria ou slug..."
+          className="flex-1 min-w-[200px] rounded-lg border border-border bg-background px-3 py-2 text-sm"
+        />
+        <select
+          value={countryFilter}
+          onChange={(e) => setCountryFilter(e.target.value)}
+          className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
+        >
+          <option value="ALL">Todos os países ({merchants.length})</option>
+          {countries.map((c) => (
+            <option key={c} value={c}>
+              {c} ({merchants.filter((m) => m.country === c).length})
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {isLoading ? (
+        <p className="mt-4 text-sm text-muted-foreground">Carregando comércios…</p>
+      ) : filtered.length === 0 ? (
+        <p className="mt-4 text-sm text-muted-foreground">Nenhum estabelecimento encontrado para este filtro.</p>
+      ) : (
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-border text-muted-foreground">
+              <tr>
+                <th className="py-2 pr-3">Estabelecimento</th>
+                <th className="py-2 pr-3">Segmento</th>
+                <th className="py-2 pr-3">País / Idioma</th>
+                <th className="py-2 pr-3">Status</th>
+                <th className="py-2">Criado em</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/60">
+              {filtered.slice(0, 100).map((m) => (
+                <tr key={m.id}>
+                  <td className="py-2 pr-3 font-semibold text-foreground">
+                    {m.name}
+                    <span className="block font-mono text-[10px] font-normal text-muted-foreground">/{m.slug}</span>
+                  </td>
+                  <td className="py-2 pr-3 text-muted-foreground">{m.category || "—"}</td>
+                  <td className="py-2 pr-3">
+                    <span className="font-semibold">{m.country}</span> · {m.native_language}
+                  </td>
+                  <td className="py-2 pr-3">
+                    {m.is_available ? (
+                      <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-600">
+                        🟢 Online
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">⚪ Offline</span>
+                    )}
+                  </td>
+                  <td className="py-2 text-muted-foreground">
+                    {m.created_at ? new Date(m.created_at).toLocaleDateString("pt-BR") : "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function InterlocutorAdminCard({ enabled }: { enabled: boolean }) {
+  const qc = useQueryClient();
+  const { data: status } = useQuery({
+    queryKey: ["interlocutor-status"],
+    queryFn: () => getInterlocutorStatus(),
+    enabled,
+  });
+  const toggle = useMutation({
+    mutationFn: (next: boolean) => setInterlocutorEnabled({ data: { enabled: next } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["interlocutor-status"] }),
+  });
+
+  return (
+    <div className="card-soft mt-5 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold">✨ Módulo Interlocutor IA (Gemini)</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Bloco opcional e isolado: traduz com contexto, esclarece dúvidas e sugere 3 respostas rápidas nos 27 idiomas. Se desligado ou sem chave, faz fallback automático para a tradução padrão.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={toggle.isPending}
+          onClick={() => toggle.mutate(!(status?.enabled ?? true))}
+          className={`btn-base text-xs ${status?.enabled ? "btn-primary" : "btn-secondary"}`}
+        >
+          {status?.enabled ? "✓ Ativado globalmente" : "Desativado"}
+        </button>
+      </div>
+      <div className="mt-3 grid gap-1 rounded-lg bg-muted/40 p-3">
+        <StatusLine label="GEMINI_API_KEY" value={status?.apiKeyConfigured ? "CONFIGURED" : "NOT CONFIGURED"} />
+        <StatusLine label="MODO INTERLOCUTOR" value={status?.ready ? "CONFIGURED" : "STANDBY (FALLBACK)"} />
+      </div>
+    </div>
+  );
+}
+
+function FeedbackThermometerCard({ enabled }: { enabled: boolean }) {
+  const { data: fb } = useQuery({
+    queryKey: ["admin-public-feedback"],
+    queryFn: () => getPublicFeedbackSummary(),
+    enabled,
+  });
+  const total = fb?.total ?? 0;
+
+  return (
+    <div className="card-soft mt-5 p-5">
+      <h2 className="text-lg font-bold">💬 Termômetro de Objeções (Feedback Real — 8 idiomas)</h2>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Respostas de 1 toque enviadas pelos visitantes no idioma nativo ({total} resposta{total === 1 ? "" : "s"}).
+      </p>
+      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {Object.entries(FEEDBACK_REASON_LABEL).map(([key, label]) => {
+          const count = fb?.counts?.[key] ?? 0;
+          const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+          return (
+            <div key={key} className="rounded-xl border border-border bg-background p-3">
+              <p className="text-xs font-medium text-foreground">{label}</p>
+              <p className="mt-1 text-2xl font-extrabold text-primary">
+                {pct}% <span className="text-xs font-normal text-muted-foreground">({count})</span>
+              </p>
+            </div>
+          );
+        })}
+      </div>
+      {(fb?.notes ?? []).length > 0 ? (
+        <ul className="mt-4 space-y-1.5 border-t border-border pt-3 text-xs">
+          {(fb?.notes ?? []).slice(0, 10).map((n) => (
+            <li key={n.id} className="rounded-lg bg-muted/40 px-3 py-2">
+              <span className="font-semibold text-primary">[{n.locale}] {FEEDBACK_REASON_LABEL[n.reason] ?? n.reason}:</span>{" "}
+              <span>{n.note}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 
 function StatusLine({ label, value }: { label: string; value: string }) {
   const ok = value === "CONFIGURED";
@@ -551,7 +752,14 @@ function AdminPage() {
           </p>
         </div>
 
-        <div className="card-soft mt-5 p-5">
+        
+        <GlobalMerchantsCard enabled={allowed} />
+
+        <InterlocutorAdminCard enabled={allowed} />
+
+        <FeedbackThermometerCard enabled={allowed} />
+        
+<div className="card-soft mt-5 p-5">
           <h2 className="text-lg font-bold">Estabelecimentos por país</h2>
           <ul className="mt-3 grid gap-1 text-sm">
             {Object.entries(overview?.merchantsByCountry ?? {}).map(([code, total]) => (
