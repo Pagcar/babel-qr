@@ -20,7 +20,7 @@ import {
   setInterlocutorEnabled,
   getPublicFeedbackSummary,
 } from "@/lib/interlocutor.functions";
-import { getPhotoTranslateAdminStats } from "@/lib/photo-translate.functions";
+import { getPhotoTranslateAdminStats } from "@/lib/photo-translate.functions"; import { getIntentGuideAdminStats } from "@/lib/intent-guide.functions";
 import { getAzureHealth } from "@/lib/azure.functions";
 import { PricingAdminCard } from "@/components/admin/PricingAdminCard";
 import { ActivityMetricsCard } from "@/components/admin/ActivityMetricsCard";
@@ -242,7 +242,7 @@ function FeedbackThermometerCard({ enabled }: { enabled: boolean }) {
   );
 }
 
-function PhotoTranslateAdminCard({ enabled }: { enabled: boolean }) {
+function IntentGuideAdminCard({ enabled }: { enabled: boolean }) { const { data: st } = useQuery({ queryKey: ["admin-intent-guide-stats"], queryFn: () => getIntentGuideAdminStats(), enabled }); const ctr = st && st.total > 0 ? Math.round((st.clickCount / st.total) * 100) : 0; return (<div className="card-soft mt-5 p-5"><h2 className="text-lg font-bold">🧭 Assistente Guiado por Intenção (Botões vs Microfone)</h2><p className="mt-1 text-xs text-muted-foreground">Medição em tempo real de visitantes usando botões de 1 toque ou microfone nativo (custo R$ 0 de API).</p><div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4"><div className="rounded-lg border p-3 text-center"><p className="text-2xl font-extrabold">{st?.total ?? 0}</p><p className="text-xs text-muted-foreground">Interações</p></div><div className="rounded-lg border p-3 text-center"><p className="text-2xl font-extrabold">{st?.buttonCount ?? 0}</p><p className="text-xs text-muted-foreground">Via Botões</p></div><div className="rounded-lg border p-3 text-center"><p className="text-2xl font-extrabold">{st?.voiceCount ?? 0}</p><p className="text-xs text-muted-foreground">Via Microfone</p></div><div className="rounded-lg border p-3 text-center"><p className="text-2xl font-extrabold">{ctr}%</p><p className="text-xs text-muted-foreground">Cliques ao destino</p></div></div>{st && st.topIntents.length > 0 && (<ul className="mt-3 grid gap-1 text-xs">{st.topIntents.map((item) => (<li key={item.intentId} className="flex justify-between"><span className="font-mono text-muted-foreground">{item.intentId}</span><span className="font-semibold">{item.count}</span></li>))}</ul>)}</div>); } function PhotoTranslateAdminCard({ enabled }: { enabled: boolean }) {
   const { data: st } = useQuery({
     queryKey: ["admin-photo-stats"],
     queryFn: () => getPhotoTranslateAdminStats(),
@@ -786,7 +786,7 @@ function AdminPage() {
 
         <InterlocutorAdminCard enabled={allowed} />
 
-        <PhotoTranslateAdminCard enabled={allowed} />
+        <PhotoTranslateAdminCard enabled={allowed} /> <IntentGuideAdminCard enabled={allowed} />
 
         <FeedbackThermometerCard enabled={allowed} />
 
