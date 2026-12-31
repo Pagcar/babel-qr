@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useI18n, type SiteLocale } from "@/lib/i18n";
+import { useI18n, type SiteLocale } from "@/lib/i18n"; import { IntentGuideAssistant } from "@/components/site/IntentGuideAssistant";
 
 type RoleTab = "tourist" | "business";
 
@@ -212,7 +212,7 @@ export function AutoExplanatoryHub() {
 
   return (
     <section className="border-b border-border bg-background py-10 sm:py-14">
-      <div className="mx-auto max-w-5xl px-5">
+      <div className="mx-auto max-w-5xl px-5"><IntentGuideAssistant surface="home_hub" />
         <div className="text-center">
           <h2 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
             {copy.heading}

@@ -592,20 +592,13 @@ export const savePackageAdmin = createServerFn({ method: "POST" })
 /** Monitoramento: conversas por dia/país/idiomas e cliques da vitrine (só admin). */
 export const getActivityMetrics = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { days?: number } | undefined) => ({
-    days: Math.min(Math.max(Math.floor(Number(d?.days ?? 30)) || 30, 1), 90),
-  }))
+  .inputValidator((d: { days?: number; period?: "today" | "yesterday" | "7d" | "30d" | "90d" } | undefined) => { const period = d?.period; if (period === "today" || period === "yesterday") { return { days: 1, period }; } const mappedDays = period === "7d" ? 7 : period === "30d" ? 30 : period === "90d" ? 90 : undefined; return { days: Math.min(Math.max(Math.floor(Number(mappedDays ?? d?.days ?? 30)) || 30, 1), 90), period: period ?? ("custom" as const) }; })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { summarizeActivity } = await import("./core/metrics/activity");
-    const since = new Date(Date.now() - data.days * 86400000).toISOString();
-    const { data: rows } = await supabaseAdmin
-      .from("activity_events")
-      .select("kind, country, from_language, to_language, action, created_at")
-      .gte("created_at", since)
-      .order("created_at", { ascending: false })
-      .limit(20000);
+    const now = new Date(); const brtOffsetMs = 3 * 60 * 60 * 1000; const brtNow = new Date(now.getTime() - brtOffsetMs); const startOfTodayBrtUtc = new Date(Date.UTC(brtNow.getUTCFullYear(), brtNow.getUTCMonth(), brtNow.getUTCDate(), 3, 0, 0, 0)); const startOfYesterdayBrtUtc = new Date(startOfTodayBrtUtc.getTime() - 86400000); let since: string; let until: string | null = null; let summaryRefDate = now; if (data.period === "today") { since = startOfTodayBrtUtc.toISOString(); } else if (data.period === "yesterday") { since = startOfYesterdayBrtUtc.toISOString(); until = startOfTodayBrtUtc.toISOString(); summaryRefDate = new Date(startOfYesterdayBrtUtc.getTime() + 12 * 60 * 60 * 1000); } else { since = new Date(Date.now() - data.days * 86400000).toISOString(); }
+    let query = supabaseAdmin.from("activity_events").select("kind, country, from_language, to_language, action, created_at").gte("created_at", since); if (until) { query = query.lt("created_at", until); } const { data: rows } = await query.order("created_at", { ascending: false }).limit(20000);
     const { data: listings } = await supabaseAdmin
       .from("merchant_listings")
       .select("merchant_id")
@@ -622,7 +615,7 @@ export const getActivityMetrics = createServerFn({ method: "GET" })
       else if (min <= 50) alert++;
     }
     return {
-      ...summarizeActivity(rows ?? [], data.days),
+      ...summarizeActivity(rows ?? [], data.days, summaryRefDate),
       listings: { published: (listings ?? []).length, alert, hidden },
     };
   });
