@@ -21,12 +21,22 @@ function countryName(code: string) {
   }
 }
 
+type ActivityPeriod = "today" | "yesterday" | "7d" | "30d" | "90d";
+
+const PERIOD_OPTIONS: Array<{ id: ActivityPeriod; label: string }> = [
+  { id: "today", label: "Hoje" },
+  { id: "yesterday", label: "Ontem" },
+  { id: "7d", label: "7 dias" },
+  { id: "30d", label: "30 dias" },
+  { id: "90d", label: "90 dias" },
+];
+
 /** Monitoramento diário (somente admin). Dados anônimos: país, idiomas e tipo. */
 export function ActivityMetricsCard() {
-  const [days, setDays] = useState(7);
+  const [period, setPeriod] = useState<ActivityPeriod>("7d");
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["admin-activity", days],
-    queryFn: () => getActivityMetrics({ data: { days } }),
+    queryKey: ["admin-activity", period],
+    queryFn: () => getActivityMetrics({ data: { period } }),
     refetchInterval: 60000,
   });
 
@@ -48,10 +58,15 @@ export function ActivityMetricsCard() {
     <div className="card-soft mt-5 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-bold">Monitoramento de uso</h2>
-        <div className="flex gap-1">
-          {[7, 30, 90].map((d) => (
-            <button key={d} type="button" onClick={() => setDays(d)} className={`btn-base px-3 py-1 text-xs ${days === d ? "btn-primary" : "btn-secondary"}`}>
-              {d} dias
+        <div className="flex flex-wrap gap-1">
+          {PERIOD_OPTIONS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => setPeriod(p.id)}
+              className={`btn-base !min-h-0 px-3 py-1 text-xs ${period === p.id ? "btn-primary" : "btn-secondary"}`}
+            >
+              {p.label}
             </button>
           ))}
         </div>
