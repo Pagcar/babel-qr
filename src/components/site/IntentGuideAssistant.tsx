@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useI18n, type SiteLocale } from "@/lib/i18n";
 import { logIntentGuideEvent } from "@/lib/intent-guide.functions";
+import { saveConciergeState } from "@/lib/concierge-journey";
 
 interface IntentOutcome {
   id: string;
+  profile: "tourist" | "business";
   icon: string;
   title: string;
   reply: string;
@@ -31,6 +33,7 @@ function getIntents(locale: SiteLocale): IntentOutcome[] {
   return [
     {
       id: "demo_qr",
+      profile: "tourist",
       icon: "🗣️",
       title: isPt
         ? "Conversar agora em 27 idiomas"
@@ -47,6 +50,7 @@ function getIntents(locale: SiteLocale): IntentOutcome[] {
     },
     {
       id: "switch_group",
+      profile: "tourist",
       icon: "📡",
       title: isPt
         ? "Ouvir guia / ônibus / palestra no fone"
@@ -63,6 +67,7 @@ function getIntents(locale: SiteLocale): IntentOutcome[] {
     },
     {
       id: "tools_menu_allergy",
+      profile: "tourist",
       icon: "📸",
       title: isPt
         ? "Ler cardápio por foto, alergia ou táxi"
@@ -79,6 +84,7 @@ function getIntents(locale: SiteLocale): IntentOutcome[] {
     },
     {
       id: "business_host",
+      profile: "business",
       icon: "🏨",
       title: isPt
         ? "Tenho negócio (Hotel, Airbnb, Quiosque, Loja)"
@@ -132,51 +138,124 @@ export function IntentGuideAssistant({ surface = "home_hub" }: { surface?: strin
 
   const [selected, setSelected] = useState<IntentOutcome | null>(null);
   const [heardText, setHeardText] = useState("");
+  const [typedText, setTypedText] = useState("");
+  const [showTextBox, setShowTextBox] = useState(false);
   const [listening, setListening] = useState(false);
-  const [micUnsupported, setMicUnsupported] = useState(false);
+  const [micStatus, setMicStatus] = useState("");
   const [voiceReplyOn, setVoiceReplyOn] = useState(true);
+  const recRef = useRef<{ stop?: () => void } | null>(null);
 
   const pickIntent = (item: IntentOutcome, mode: "button" | "voice") => {
     setSelected(item);
+    saveConciergeState({ profile: item.profile, minimized: false });
     if (voiceReplyOn) speakGuide(item.reply, locale);
     void logEvent({ data: { mode, intentId: item.id, locale, surface, clicked: false } }).catch(() => undefined);
   };
 
-  const handleVoiceTap = () => {
+  const handleVoiceTap = async () => {
     if (typeof window === "undefined") return;
+    if (listening && recRef.current) {
+      try {
+        recRef.current.stop?.();
+      } catch {
+        // ignore
+      }
+      setListening(false);
+      setMicStatus("");
+      return;
+    }
+
     const SR =
       (window as unknown as { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any })
         .SpeechRecognition ??
       (window as unknown as { webkitSpeechRecognition?: new () => any }).webkitSpeechRecognition;
 
     if (!SR) {
-      setMicUnsupported(true);
+      setMicStatus(
+        isPt
+          ? "Este navegador não suporta ditado por voz direto — digite abaixo ou toque em um botão."
+          : "Voice dictation is not supported in this browser — type below or tap a button.",
+      );
+      setShowTextBox(true);
       return;
+    }
+
+    setMicStatus(isPt ? "Solicitando microfone..." : "Requesting microphone...");
+    if (navigator.mediaDevices?.getUserMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((t) => t.stop());
+      } catch {
+        setMicStatus(
+          isPt
+            ? "Permissão de microfone bloqueada no navegador. Libere o microfone ou digite abaixo:"
+            : "Microphone permission blocked. Allow mic access or type below:",
+        );
+        setShowTextBox(true);
+        return;
+      }
     }
 
     try {
       const rec = new SR();
+      recRef.current = rec;
       rec.lang = SPEECH_LANG[locale] ?? "pt-BR";
-      rec.interimResults = false;
+      rec.interimResults = true;
       rec.maxAlternatives = 1;
       setListening(true);
-      setMicUnsupported(false);
+      setMicStatus(isPt ? "🎙️ Ouvindo... pode falar o que precisa." : "🎙️ Listening...");
 
-      rec.onresult = (event: { results?: ArrayLike<ArrayLike<{ transcript?: string }>> }) => {
-        const transcript = String(event.results?.[0]?.[0]?.transcript ?? "").trim();
-        setListening(false);
-        if (!transcript) return;
-        setHeardText(transcript);
-        const matched = classifyFreeSpeech(transcript, intents);
-        pickIntent(matched, "voice");
+      let finalTranscript = "";
+      rec.onresult = (event: {
+        results?: ArrayLike<{ isFinal?: boolean; 0?: { transcript?: string } }>;
+      }) => {
+        const results = event.results;
+        if (!results) return;
+        let interim = "";
+        for (let i = 0; i < results.length; i++) {
+          const r = results[i];
+          const txt = String(r?.[0]?.transcript ?? "").trim();
+          if (r?.isFinal) finalTranscript = `${finalTranscript} ${txt}`.trim();
+          else interim = txt;
+        }
+        const preview = finalTranscript || interim;
+        if (preview) setHeardText(preview);
+        if (finalTranscript) {
+          setListening(false);
+          setMicStatus("");
+          pickIntent(classifyFreeSpeech(finalTranscript, intents), "voice");
+        }
       };
-      rec.onerror = () => setListening(false);
-      rec.onend = () => setListening(false);
+      rec.onerror = () => {
+        setListening(false);
+        setMicStatus(
+          isPt
+            ? "Não foi possível captar áudio agora. Digite abaixo ou toque em um botão:"
+            : "Could not capture audio right now. Type below or tap a button:",
+        );
+        setShowTextBox(true);
+      };
+      rec.onend = () => {
+        setListening(false);
+        if (!finalTranscript) {
+          setMicStatus((prev) => (prev.startsWith("🎙️") ? "" : prev));
+        }
+      };
       rec.start();
     } catch {
       setListening(false);
-      setMicUnsupported(true);
+      setShowTextBox(true);
     }
+  };
+
+  const handleTypedSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = typedText.trim();
+    if (!clean) return;
+    setHeardText(clean);
+    setMicStatus("");
+    pickIntent(classifyFreeSpeech(clean, intents), "voice");
+    setTypedText("");
   };
 
   return (
@@ -194,31 +273,40 @@ export function IntentGuideAssistant({ surface = "home_hub" }: { surface?: strin
                 : "What do you need right now? Tap a button or speak"}
           </h3>
         </div>
-        <button
-          type="button"
-          onClick={() => setVoiceReplyOn((v) => !v)}
-          className="rounded-full border border-border bg-background px-3 py-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
-        >
-          {voiceReplyOn ? "🔊 Áudio guia: ON" : "🔇 Áudio guia: OFF"}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowTextBox((v) => !v)}
+            className="rounded-full border border-border bg-background px-3 py-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
+          >
+            ⌨️ {isPt ? "Digitar" : isEs ? "Escribir" : "Type"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setVoiceReplyOn((v) => !v)}
+            className="rounded-full border border-border bg-background px-3 py-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
+          >
+            {voiceReplyOn ? "🔊 Áudio guia: ON" : "🔇 Áudio guia: OFF"}
+          </button>
+        </div>
       </div>
 
       {/* Botão de Microfone estilo WhatsApp + 4 botões grandes de 1 toque */}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          onClick={handleVoiceTap}
+          onClick={() => void handleVoiceTap()}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold transition ${
             listening
               ? "bg-destructive text-destructive-foreground animate-pulse"
               : "bg-primary text-primary-foreground hover:opacity-90"
           }`}
         >
-          <span>🎙️</span>
+          <span>{listening ? "⏹️" : "🎙️"}</span>
           <span>
             {listening
               ? isPt
-                ? "Ouvindo... pode falar"
+                ? "Ouvindo... clique para parar"
                 : "Listening..."
               : isPt
                 ? "Falar o que preciso"
@@ -234,6 +322,7 @@ export function IntentGuideAssistant({ surface = "home_hub" }: { surface?: strin
             type="button"
             onClick={() => {
               setHeardText("");
+              setMicStatus("");
               pickIntent(item, "button");
             }}
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
@@ -248,12 +337,32 @@ export function IntentGuideAssistant({ surface = "home_hub" }: { surface?: strin
         ))}
       </div>
 
-      {micUnsupported && (
-        <p className="text-xs text-muted-foreground">
-          {isPt
-            ? "Seu navegador não suporta ditado por voz direto — basta tocar em um dos botões acima."
-            : "Voice dictation is not supported in this browser — just tap one of the buttons above."}
+      {micStatus && (
+        <p className="rounded-xl border border-primary/25 bg-background/80 px-3 py-2 text-xs text-foreground">
+          {micStatus}
         </p>
+      )}
+
+      {showTextBox && (
+        <form onSubmit={handleTypedSubmit} className="flex gap-2">
+          <input
+            type="text"
+            value={typedText}
+            onChange={(e) => setTypedText(e.target.value)}
+            placeholder={
+              isPt
+                ? 'Digite o que precisa (ex.: "Tenho um Airbnb" ou "Quero ouvir o guia no ônibus")...'
+                : "Type what you need..."
+            }
+            className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground outline-none focus:border-primary"
+          />
+          <button
+            type="submit"
+            className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground hover:opacity-90"
+          >
+            {isPt ? "Me guiar →" : "Guide me →"}
+          </button>
+        </form>
       )}
 
       {selected && (
