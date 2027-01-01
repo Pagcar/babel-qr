@@ -6,6 +6,7 @@ import { NICHES } from "@/lib/niches";
 import { track } from "@/lib/analytics";
 import { InstallButton } from "@/components/pwa/InstallPwa";
 import { SalesAssistant } from "@/components/site/SalesAssistant";
+import { JourneyConcierge } from "@/components/site/JourneyConcierge";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { useSessionHome } from "@/lib/core/navigation";
 
@@ -410,6 +411,7 @@ export function SitePage({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col overflow-x-clip bg-background">
       <SiteHeader />
+      <JourneyConcierge />
       <main className="flex-1">{children}</main>
       <SiteFooter />
       <ErrorBoundary
