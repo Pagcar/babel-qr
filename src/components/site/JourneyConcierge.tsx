@@ -228,7 +228,7 @@ export function JourneyConcierge() {
   if (!state.profile) {
     return (
       <div className="border-b border-primary/20 bg-gradient-to-r from-primary/10 via-background to-emerald-500/10">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-5">
+        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div className="flex min-w-0 items-center gap-2 text-xs">
             <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm" aria-hidden="true">
               🎩
@@ -274,23 +274,23 @@ export function JourneyConcierge() {
 
   return (
     <div className="border-b border-primary/20 bg-gradient-to-r from-primary/10 via-background to-emerald-500/10">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-5">
-        <div className="flex min-w-0 flex-1 items-start gap-2 text-xs sm:items-center">
+      <div className="mx-auto flex max-w-7xl flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <div className="flex w-full min-w-0 items-start gap-2 text-xs sm:w-auto sm:flex-1 sm:items-center">
           <span
             className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm"
             aria-hidden="true"
           >
             🎩
           </span>
-          <div className="min-w-0 flex-1">
-            <span className="mr-1.5 inline-block rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-extrabold text-primary">
+          <div className="min-w-0 flex-1 leading-snug">
+            <span className="mr-1.5 inline-block whitespace-nowrap rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-extrabold text-primary">
               {prompt.badge}
             </span>
             <span className="text-foreground/90">{prompt.message}</span>
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+        <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:shrink-0 sm:justify-end">
           <button
             type="button"
             onClick={() => speakConcierge(prompt.message, locale)}
